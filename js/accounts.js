@@ -19,7 +19,7 @@ export const VIEWS = [
   { id: 'group:epic', label: 'EPiC (both accounts)', weight: a => a.group === 'epic' ? 1 : 0 },
   { id: 'group:bennett', label: 'Bennett (both accounts)', weight: a => a.group === 'bennett' ? 1 : 0 },
   ...ACCOUNTS.map(a => ({ id: 'acct:' + a.id, label: a.entity, weight: x => x.id === a.id ? 1 : 0 })),
-  ...PEOPLE.map(p => ({ id: 'owner:' + p, label: `${p}'s share`, weight: a => a.owners[p] || 0 })),
+  ...PEOPLE.map(p => ({ id: 'owner:' + p, label: `${p}'s position`, weight: a => a.owners[p] || 0 })),
   { id: 'acct:', label: 'Unassigned trades', weight: x => x.id === '' ? 1 : 0 },
 ];
 export const viewById = id => VIEWS.find(v => v.id === id) || VIEWS[0];

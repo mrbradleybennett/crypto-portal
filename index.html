@@ -155,6 +155,11 @@ tbody tr.sel{background:#1d2633}
     </div>
 
     <section class="panel">
+      <h2>Brad's and Rob's positions <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px">EPiC accounts split 50/50 · Bennett accounts 100% Brad</span></h2>
+      <div class="cards" id="personCards"></div>
+    </section>
+
+    <section class="panel">
       <h2>Summary by account <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px">Prices after a <span id="sumFee"></span>% sell fee</span></h2>
       <div class="cards" id="sumCards"></div>
     </section>
@@ -447,7 +452,7 @@ function render() {
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderViewbar(); renderTicker(); renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
+  renderViewbar(); renderTicker(); renderPeople(); renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
 }
 
 function acctTotals(posMap) {
@@ -481,6 +486,29 @@ function renderSummary() {
     </div>`;
   }).join('');
 }
+function renderPeople() {
+  const sf = fee();
+  $('personCards').innerHTML = A.PEOPLE.map(person => {
+    const pm = C.combine(byAcct, id => A.accountById(id).owners[person] || 0), t = acctTotals(pm);
+    const held = Object.values(pm).filter(p => p.qty > 1e-12).sort((x, y) => y.netInvested - x.netInvested);
+    const from = A.ACCOUNTS.filter(a => a.owners[person]).map(a => `${esc(a.short === 'Super' ? 'Super Fund' : a.short === 'Fam Trust' ? 'Family Trust' : a.short)} ${Math.round(a.owners[person] * 100)}%`).join(' · ');
+    return `<div class="card ${view === 'owner:' + person ? 'sel' : ''}" data-view="owner:${person}">
+      <div><h3>${person}'s position</h3><div class="owners">${from}</div></div>
+      <div class="kv">
+        <div><span>Cash in</span><b>${money(t.net, 0)}</b></div>
+        <div><span>Value now</span><b>${money(t.value, 0)}</b></div>
+        <div><span>Overall P/L</span><b class="${cls(t.total)}">${money(t.total, 0)}</b></div>
+      </div>
+      ${held.length ? `<div class="tw"><table><thead><tr><th>Coin</th><th>Share held</th><th>Value</th><th>Cost B/E</th><th>All-cash B/E</th><th>Move</th></tr></thead><tbody>${held.map(p => {
+        const px = priceOf(p.coin), be = C.breakEven(p, sf), mv = C.moveNeeded(px, be.cashBreakEven), u = C.unrealized(p, px, sf);
+        return `<tr><td><b>${esc(p.coin)}</b></td><td class="num">${qty(+p.qty.toFixed(p.qty > 100 ? 2 : 6))}</td><td class="num">${px ? money(u.value, 0) : '–'}</td>
+          <td class="num">${money(be.costBreakEven, be.costBreakEven < 10 ? 4 : 0)}</td><td class="num"><b>${be.cashBreakEven === 0 ? 'In profit' : money(be.cashBreakEven, be.cashBreakEven < 10 ? 4 : 0)}</b></td>
+          <td class="num ${mv == null ? '' : mv <= 0 ? 'up' : 'down'}">${mv == null ? '–' : mv <= 0 ? '✓' : pct(mv)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">No coins held.</p>'}
+      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b></div>
+    </div>`;
+  }).join('');
+}
+$('personCards').addEventListener('click', e => { const c = e.target.closest('[data-view]'); if (c) setView(c.dataset.view); });
 function renderFY() {
   const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
   const fyOf = pm => { const o = {}; for (const p of Object.values(pm)) for (const [k, v] of Object.entries(p.realizedByFY || {})) o[k] = (o[k] || 0) + v; return o; };
@@ -521,7 +549,7 @@ $('view').onchange = () => setView($('view').value);
 function setView(v) { view = v; save('view', v); $('view').value = v; $('wPrice').value = ''; recompute(); }
 const VIEWBAR = [['all', 'All accounts', 'all'], 'sep', ['group:epic', 'EPiC'], ['group:bennett', 'Bennett'], 'sep',
   ...A.ACCOUNTS.map(a => ['acct:' + a.id, a.short === 'Super' ? 'Super Fund' : a.short === 'Fam Trust' ? 'Family Trust' : a.short]), 'sep',
-  ...A.PEOPLE.map(p => ['owner:' + p, p + "'s share"])];
+  ...A.PEOPLE.map(p => ['owner:' + p, p + "'s position"])];
 function renderViewbar() {
   $('viewbar').innerHTML = VIEWBAR.map(b => b === 'sep' ? '<span class="sep"></span>'
     : `<button class="${b[2] || ''}" data-view="${b[0]}" aria-pressed="${view === b[0]}" title="${esc(A.viewById(b[0]).label)}">${esc(b[1])}</button>`).join('');
