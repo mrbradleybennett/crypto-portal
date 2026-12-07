@@ -29,6 +29,11 @@ service cloud.firestore {
       allow create, update: if allowed() && validTrade(request.resource.data);
     }
 
+    // Shared settings for the Strategy tab (bank/equity totals, agreed %, AUD cash per account).
+    match /settings/{id} {
+      allow read, write: if allowed();
+    }
+
     // Anything else is closed.
     match /{document=**} {
       allow read, write: if false;

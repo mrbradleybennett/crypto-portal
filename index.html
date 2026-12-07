@@ -45,6 +45,19 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .viewbar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111}
 .viewbar .sep{width:1px;background:var(--line);margin:4px 4px}
 #bmChips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111}
+.tabbar{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabbar button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 16px;font-size:15px;color:var(--muted)}
+.tabbar button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabpane{display:flex;flex-direction:column;gap:18px}
+.tabpane[hidden]{display:none!important}
+.stack{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--line);position:relative}
+.stack div{height:100%}
+.stack .s-coins{background:var(--accent)} .stack .s-cash{background:var(--blue)} .stack .s-out{background:#2a3441}
+.stack .marker{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cash-in{width:130px;text-align:right;font-family:var(--mono);padding:4px 8px;min-height:30px}
+.verdict{padding:10px 12px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-size:14px}
 .ticker-wrap{padding:14px 18px}
 .ticker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tick{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
@@ -137,11 +150,16 @@ tbody tr.sel{background:#1d2633}
   </section>
 
   <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
-    <nav class="viewbar" id="viewbar" aria-label="Choose view"></nav>
+    <nav class="tabbar" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="portfolio" aria-selected="true">Portfolio</button>
+      <button role="tab" data-tab="strategy" aria-selected="false">Strategy</button>
+    </nav>
     <section class="panel ticker-wrap">
       <div class="ticker" id="ticker"></div>
       <div class="muted" style="font-size:12px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><span id="tickerStamp">Loading prices…</span><span>· refreshes every 60 seconds · gold = coins you hold</span></div>
     </section>
+    <div id="tabPortfolio" class="tabpane">
+    <nav class="viewbar" id="viewbar" aria-label="Choose view"></nav>
     <section class="panel" id="emptyState" hidden style="border-color:var(--accent)">
       <h2>Import your trades</h2>
       <p class="muted" style="margin:0 0 12px">Click below and select all four CoinSpot order-history files at once (hold Cmd or Ctrl to pick several). Each file's account is worked out from its name.</p>
@@ -151,7 +169,7 @@ tbody tr.sel{background:#1d2633}
     <div class="tiles">
       <div class="tile"><div class="label">Portfolio value</div><div class="value" id="tValue">–</div><div class="sub">after sell fees</div></div>
       <div class="tile"><div class="label">Cash still in</div><div class="value" id="tNet">–</div><div class="sub">bought minus sold</div></div>
-      <div class="tile"><div class="label">Overall profit / loss</div><div class="value" id="tTotal">–</div><div class="sub" id="tTotalPct"></div></div>
+      <div class="tile"><div class="label">Overall profit / loss</div><div class="value" id="tTotal">–</div><div class="sub" id="tTotalPct"></div><div class="sub" id="tAfterTax" style="margin-top:4px"></div></div>
       <div class="tile"><div class="label">Realised so far</div><div class="value" id="tReal">–</div><div class="sub">from sells</div></div>
     </div>
 
@@ -278,6 +296,22 @@ tbody tr.sel{background:#1d2633}
       <button class="small ghost" id="moreTrades" hidden style="margin-top:10px"></button>
       <p class="warn" id="warnings"></p>
     </section>
+    </div>
+
+    <div id="tabStrategy" class="tabpane" hidden>
+      <section class="panel">
+        <h2>Strategy settings <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="stSaved"></span></h2>
+        <div class="form">
+          <label>EPiC bank (AUD) <input id="stEpicTotal" type="number" step="any" min="0"></label>
+          <label>EPiC agreed % <input id="stEpicPct" type="number" step="0.1" min="0" max="100"></label>
+          <label>Bennett equity (AUD) <input id="stBenTotal" type="number" step="any" min="0"></label>
+          <label>Bennett agreed % <input id="stBenPct" type="number" step="0.1" min="0" max="100"></label>
+          <label>Tax rate for after-tax P/L % <input id="stTax" type="number" step="0.1" min="0" max="100"></label>
+        </div>
+        <p class="muted" style="font-size:12px;margin:10px 0 0">The bank and equity totals are treated as including what's in the crypto accounts. Enter the AUD cash sitting in each CoinSpot account below: CoinSpot's order history doesn't include deposits or withdrawals, so the portal can't work it out.</p>
+      </section>
+      <div id="strategyCards" style="display:grid;grid-template-columns:1fr;gap:18px"></div>
+    </div>
   </main>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -288,7 +322,7 @@ import * as C from './js/calc.js';
 import * as A from './js/accounts.js';
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
 const $ = id => document.getElementById(id);
@@ -350,6 +384,7 @@ onAuthStateChanged(auth, user => {
   $('signin').hidden = !!user; $('app').hidden = !user; $('settings').hidden = !user;
   if (!user) { trades = []; return; }
   $('who').textContent = user.email;
+  watchStrategy();
   unsub = onSnapshot(collection(db, 'trades'), snap => {
     trades = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     recompute();
@@ -468,8 +503,9 @@ function render() {
   $('tNet').textContent = money(net, 2);
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
+  $('tAfterTax').innerHTML = `After tax at ${taxPct()}%: <b class="num ${cls(total)}">${money(afterTax(total), 0)}</b>`;
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderViewbar(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
+  renderViewbar(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
 }
 
 function acctTotals(posMap) {
@@ -499,7 +535,7 @@ function renderSummary() {
         return `<tr><td><b>${esc(p.coin)}</b></td><td class="num">${qty(+p.qty.toFixed(p.qty > 100 ? 2 : 6))}</td><td class="num">${px ? money(px, px < 10 ? 4 : 0) : '–'}</td>
           <td class="num">${money(be.costBreakEven, be.costBreakEven < 10 ? 4 : 0)}</td><td class="num"><b>${be.cashBreakEven === 0 ? 'In profit' : money(be.cashBreakEven, be.cashBreakEven < 10 ? 4 : 0)}</b></td>
           <td class="num ${mv == null ? '' : mv <= 0 ? 'up' : 'down'}">${mv == null ? '–' : mv <= 0 ? '✓' : pct(mv)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">No coins held.</p>'}
-      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b></div>
+      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b> · Overall P/L after tax at ${taxPct()}%: <b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
     </div>`;
   }).join('');
 }
@@ -521,7 +557,7 @@ function renderPeople() {
         return `<tr><td><b>${esc(p.coin)}</b></td><td class="num">${qty(+p.qty.toFixed(p.qty > 100 ? 2 : 6))}</td><td class="num">${px ? money(u.value, 0) : '–'}</td>
           <td class="num">${money(be.costBreakEven, be.costBreakEven < 10 ? 4 : 0)}</td><td class="num"><b>${be.cashBreakEven === 0 ? 'In profit' : money(be.cashBreakEven, be.cashBreakEven < 10 ? 4 : 0)}</b></td>
           <td class="num ${mv == null ? '' : mv <= 0 ? 'up' : 'down'}">${mv == null ? '–' : mv <= 0 ? '✓' : pct(mv)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">No coins held.</p>'}
-      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b></div>
+      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b> · Overall P/L after tax at ${taxPct()}%: <b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
     </div>`;
   }).join('');
 }
@@ -576,6 +612,97 @@ function renderBuyMore() {
 ['bmCoin', 'bmAcct', 'bmSpend', 'bmFee', 'bmPrice'].forEach(id => $(id).addEventListener('input', () => { save('bmAcct', $('bmAcct').value); renderBuyMore(); }));
 function markChip() { document.querySelectorAll('#bmChips button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.amt) === (Number($('bmSpend').value) || 0)))); }
 $('bmChips').onclick = e => { const b = e.target.closest('button[data-amt]'); if (b) { $('bmSpend').value = b.dataset.amt; renderBuyMore(); } };
+// ---------- strategy settings (saved in Firestore settings/strategy) ----------
+const STRAT_DEFAULT = { epicTotal: 803000, epicPct: 33, benTotal: 3504186, benPct: 20, taxPct: 47, cash: {} };
+let strat = { ...STRAT_DEFAULT, ...load('strategy', {}) };
+const taxPct = () => Number(strat.taxPct ?? 47);
+const afterTax = v => v * (1 - taxPct() / 100);
+function fillStrategyInputs() {
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  set('stEpicTotal', strat.epicTotal); set('stEpicPct', strat.epicPct); set('stBenTotal', strat.benTotal); set('stBenPct', strat.benPct); set('stTax', strat.taxPct);
+}
+let stTimer;
+function saveStrategy() {
+  save('strategy', strat);
+  clearTimeout(stTimer);
+  stTimer = setTimeout(async () => {
+    try { await setDoc(doc(db, 'settings', 'strategy'), { ...strat, updatedAt: Date.now(), by: auth.currentUser.email }); $('stSaved').textContent = 'Saved'; }
+    catch (e) { $('stSaved').textContent = e.code === 'permission-denied' ? 'Saved on this device only: publish the updated Firestore rules to sync across devices' : 'Couldn’t save: ' + e.message; }
+  }, 600);
+}
+let stratUnsub = null;
+function watchStrategy() {
+  if (stratUnsub) stratUnsub();
+  stratUnsub = onSnapshot(doc(db, 'settings', 'strategy'), d => {
+    if (d.exists()) { strat = { ...STRAT_DEFAULT, ...d.data(), cash: { ...(d.data().cash || {}) } }; save('strategy', strat); }
+    fillStrategyInputs(); render();
+  }, () => { fillStrategyInputs(); });
+}
+[['stEpicTotal', 'epicTotal'], ['stEpicPct', 'epicPct'], ['stBenTotal', 'benTotal'], ['stBenPct', 'benPct'], ['stTax', 'taxPct']].forEach(([id, k]) =>
+  $(id).addEventListener('input', () => { strat[k] = Number($(id).value) || 0; saveStrategy(); render(); }));
+
+function renderStrategy() {
+  const groups = [
+    { id: 'epic', name: 'EPiC', totalLabel: 'Bank', total: strat.epicTotal, pct: strat.epicPct, owners: 'Brad 50% · Rob 50%' },
+    { id: 'bennett', name: 'Bennett', totalLabel: 'Equity', total: strat.benTotal, pct: strat.benPct, owners: 'Brad 100%' },
+  ];
+  const P = v => (v * 100).toFixed(1) + '%';
+  $('strategyCards').innerHTML = groups.map(g => {
+    const accts = A.ACCOUNTS.filter(a => a.group === g.id);
+    const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}); return { a, coins: t.value, net: t.net, cash: Number(strat.cash?.[a.id]) || 0 }; });
+    const coins = rows.reduce((x, r) => x + r.coins, 0), cash = rows.reduce((x, r) => x + r.cash, 0), net = rows.reduce((x, r) => x + r.net, 0);
+    const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
+    const share = v => total > 0 ? v / total : 0;
+    const head = budget - inCrypto, headCommitted = budget - net;
+    const verdict = total <= 0 ? 'Enter the total to see the split.'
+      : head >= 0 ? `Crypto accounts are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, under the agreed <b>${g.pct}%</b>. Room to add <b class="up">${money(head, 0)}</b> before reaching it.`
+      : `Crypto accounts are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, over the agreed <b>${g.pct}%</b> by <b class="down">${money(-head, 0)}</b>.`;
+    return `<section class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span></h2>
+      <div class="kv">
+        <div><span>${g.totalLabel}</span><b>${money(total, 0)}</b></div>
+        <div><span>Agreed ${g.pct}%</span><b>${money(budget, 0)}</b></div>
+        <div><span>In crypto accounts</span><b>${money(inCrypto, 0)}</b></div>
+      </div>
+      <div class="stack" title="Share of ${g.totalLabel.toLowerCase()}">
+        <div class="s-coins" style="width:${Math.min(100, share(coins) * 100)}%"></div>
+        <div class="s-cash" style="width:${Math.min(100, share(cash) * 100)}%"></div>
+        <div class="s-out" style="flex:1"></div>
+        <div class="marker" style="left:calc(${Math.min(100, g.pct)}% - 1px)" title="Agreed ${g.pct}%"></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>Crypto held ${P(share(coins))} · ${money(coins, 0)}</span>
+        <span><i style="background:var(--blue)"></i>AUD cash in CoinSpot ${P(share(cash))} · ${money(cash, 0)}</span>
+        <span><i style="background:#2a3441"></i>Rest of ${g.totalLabel.toLowerCase()} ${P(share(outside))} · ${money(outside, 0)}</span>
+        <span><i style="background:var(--ink);width:3px"></i>Agreed ${g.pct}%</span>
+      </div>
+      <div class="verdict">${verdict}</div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Account</th><th>Crypto value</th><th>AUD cash in CoinSpot</th><th>Total</th><th>% of ${g.totalLabel.toLowerCase()}</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${esc(r.a.entity)}</td><td class="num">${money(r.coins, 0)}</td>
+          <td><input class="cash-in" type="number" step="any" min="0" data-cash="${r.a.id}" value="${r.cash || ''}" placeholder="0"></td>
+          <td class="num">${money(r.coins + r.cash, 0)}</td><td class="num">${P(share(r.coins + r.cash))}</td></tr>`).join('')}
+          <tr style="font-weight:700"><td>${g.name} total</td><td class="num">${money(coins, 0)}</td><td class="num">${money(cash, 0)}</td><td class="num">${money(inCrypto, 0)}</td><td class="num">${P(share(inCrypto))}</td></tr></tbody>
+      </table></div>
+      <p class="muted" style="font-size:13px;margin:0">By money committed: ${money(net, 0)} has gone into crypto (bought minus sold) against the ${money(budget, 0)} agreed. ${headCommitted >= 0 ? `<span class="up">${money(headCommitted, 0)} left</span>` : `<span class="down">${money(-headCommitted, 0)} over</span>`}.</p>
+    </section>`;
+  }).join('');
+}
+$('strategyCards').addEventListener('change', e => {
+  const id = e.target.dataset.cash; if (id == null) return;
+  strat.cash = { ...(strat.cash || {}), [id]: Number(e.target.value) || 0 }; saveStrategy(); render();
+});
+document.querySelector('.tabbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  showTab(b.dataset.tab);
+});
+function showTab(t) {
+  save('tab', t);
+  document.querySelectorAll('.tabbar [data-tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === t)));
+  $('tabPortfolio').hidden = t !== 'portfolio'; $('tabStrategy').hidden = t !== 'strategy';
+}
+showTab(load('tab', 'portfolio'));
+fillStrategyInputs();
 function renderFY() {
   const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
   const fyOf = pm => { const o = {}; for (const p of Object.values(pm)) for (const [k, v] of Object.entries(p.realizedByFY || {})) o[k] = (o[k] || 0) + v; return o; };
