@@ -10,7 +10,7 @@ import { defineSecret } from 'firebase-functions/params';
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
 // Keep in step with firestore.rules.
-const ALLOWED = ['brad@epicagile.com.au'];
+const ALLOWED = ['mr.bradley.bennett@gmail.com'];
 const MODEL = 'claude-sonnet-5-5';
 
 const SYSTEM = `You are the analyst inside a private crypto trading portal. You answer questions about the user's own trades and positions, which are given to you as JSON.

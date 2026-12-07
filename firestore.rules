@@ -10,7 +10,7 @@ service cloud.firestore {
     function allowed() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in ['brad@epicagile.com.au'];
+        && request.auth.token.email in ['mr.bradley.bennett@gmail.com'];
     }
 
     function validTrade(d) {

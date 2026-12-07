@@ -39,7 +39,7 @@ Go to <https://console.firebase.google.com>, choose **Create a project**, and na
 ### 3. Connect this folder
 - **Project settings → Your apps → Web (</>)**: register an app, then copy the config values into `firebase-config.js`.
 - Put your Project ID in `.firebaserc`.
-- Your Google email is set to `brad@epicagile.com.au` in `firestore.rules` and in `functions/index.js`. If you sign in with a different address, change both. Add a partner's email to both files to give them access too.
+- Your Google email is set to `mr.bradley.bennett@gmail.com` in `firestore.rules` and in `functions/index.js`. If you sign in with a different address, change both. Add a partner's email to both files to give them access too.
 
 ### 4. Deploy the security rules
 ```
