@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// Crypto Portal security rules.
+// Only the Google accounts listed in allowed() can see or change trades.
+// To let someone else in (e.g. a partner), add their Google email here AND in
+// functions/index.js, then run: firebase deploy --only firestore:rules,functions
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['brad@epicagile.com.au'];
+    }
+
+    function validTrade(d) {
+      return d.keys().hasAll(['date', 'coin', 'side', 'qty', 'price'])
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.coin is string && d.coin.size() > 0 && d.coin.size() <= 20
+        && d.side in ['buy', 'sell']
+        && d.qty is number && d.qty > 0
+        && d.price is number && d.price > 0
+        && d.get('fee', 0) is number && d.get('fee', 0) >= 0
+        && d.get('notes', '') is string && d.get('notes', '').size() <= 1000;
+    }
+
+    match /trades/{id} {
+      allow read, delete: if allowed();
+      allow create, update: if allowed() && validTrade(request.resource.data);
+    }
+
+    // Anything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

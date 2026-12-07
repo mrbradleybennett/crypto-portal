@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Crypto Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root{
+  --bg:#0b0f14; --panel:#121820; --panel2:#18202a; --ink:#e7edf3; --muted:#8b98a7; --line:#232d39;
+  --accent:#f7b32b; --up:#27c27a; --down:#ff5d5d; --blue:#5aa9ff; --focus:#f7b32b;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 64px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{font-weight:700;font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.logo i{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:#111;font-style:normal;font-weight:700}
+.spacer{flex:1}
+.settings{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.settings label{display:flex;gap:6px;align-items:center}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px;min-width:0}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.settings input{width:72px}
+button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);padding:8px 14px;min-height:38px;font-weight:600}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#111}
+button.ghost{background:transparent}
+button.small{min-height:30px;padding:4px 10px;font-size:13px}
+button.danger{color:var(--down)}
+button:disabled{opacity:.5;cursor:default}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h2{margin:0 0 12px;font-size:16px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel h2 .spacer{flex:1}
+.muted{color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)} .down{color:var(--down)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.tile .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.tile .value{font-family:var(--mono);font-size:22px;font-weight:700;margin-top:4px}
+.tile .sub{font-size:13px;color:var(--muted)}
+.tablewrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+th:first-child,td:first-child{text-align:left}
+td.left,th.left{text-align:left}
+tbody tr.pick{cursor:pointer}
+tbody tr.pick:hover{background:var(--panel2)}
+tbody tr.sel{background:#1d2633}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.pill.buy{background:#123826;color:var(--up)} .pill.sell{background:#3a1818;color:var(--down)}
+.price-in{width:120px;text-align:right;font-family:var(--mono);padding:4px 8px;min-height:30px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.form .wide{grid-column:span 2}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111}
+.result{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px}
+.result:empty{display:none}
+.result dt{color:var(--muted)} .result dd{margin:0;text-align:right;font-family:var(--mono)}
+.result .full{grid-column:1/-1;color:var(--muted);font-size:13px}
+.big{font-size:18px;font-weight:700}
+.answer{white-space:pre-wrap;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px}
+.answer:empty{display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{font-weight:500;font-size:13px;min-height:30px;padding:4px 10px}
+.center{min-height:70vh;display:grid;place-items:center;text-align:center}
+.center .panel{max-width:420px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px #0008;z-index:9}
+.toast:empty{display:none}
+.warn{color:var(--accent);font-size:13px}
+[hidden]{display:none!important}
+.row-actions{display:flex;gap:6px;justify-content:flex-end}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><i>₿</i> Crypto Portal</div>
+    <div class="spacer"></div>
+    <div class="settings" id="settings" hidden>
+      <label>Currency <select id="currency"><option>AUD</option><option>USD</option><option>EUR</option><option>GBP</option><option>NZD</option></select></label>
+      <label title="Fee you'd pay to sell, used in every break-even">Sell fee % <input id="feeRate" type="number" step="0.01" min="0" value="0.5"></label>
+      <button class="small ghost" id="refresh">↻ Prices</button>
+      <span id="who"></span>
+      <button class="small ghost" id="signout">Sign out</button>
+    </div>
+  </header>
+
+  <section id="signin" class="center" hidden>
+    <div class="panel">
+      <h2 style="justify-content:center">Sign in to your portal</h2>
+      <p class="muted">Your trades are private: only the Google accounts listed in the security rules can see them.</p>
+      <button class="primary" id="signinBtn">Sign in with Google</button>
+      <p class="warn" id="signinMsg"></p>
+    </div>
+  </section>
+
+  <section id="setupMsg" class="center" hidden>
+    <div class="panel"><h2>Almost there</h2><p class="muted">Add your Firebase settings to <code>firebase-config.js</code> (see README), then reload.</p></div>
+  </section>
+
+  <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="tiles">
+      <div class="tile"><div class="label">Portfolio value</div><div class="value" id="tValue">–</div><div class="sub">after sell fees</div></div>
+      <div class="tile"><div class="label">Cash still in</div><div class="value" id="tNet">–</div><div class="sub">bought minus sold</div></div>
+      <div class="tile"><div class="label">Overall profit / loss</div><div class="value" id="tTotal">–</div><div class="sub" id="tTotalPct"></div></div>
+      <div class="tile"><div class="label">Realised so far</div><div class="value" id="tReal">–</div><div class="sub">from sells</div></div>
+    </div>
+
+    <section class="panel">
+      <h2>Positions <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="priceStamp"></span></h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Coin</th><th>Holding</th><th>Avg cost</th><th>Price now</th><th>Value</th><th>P/L</th><th title="Sell price that gets back all cash put into this coin">Break-even</th><th>Move needed</th></tr></thead>
+        <tbody id="posBody"></tbody>
+      </table></div>
+      <p class="muted" id="posEmpty" style="margin:12px 0 0">No trades yet. Add your first one below, or import a CSV from your exchange.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">Break-even = the price you'd need to sell everything you hold to get back every dollar you've put into that coin (after earlier sells and fees). Click a coin to run what-ifs. Type a price to override the live one.</p>
+    </section>
+
+    <div class="grid2">
+      <section class="panel">
+        <h2>What if…</h2>
+        <div class="form" style="margin-bottom:12px">
+          <label>Coin <select id="wCoin"></select></label>
+          <label>Price now <input id="wNow" class="num" type="number" step="any" readonly></label>
+          <label>Break-even now <input id="wBE" class="num" readonly></label>
+        </div>
+        <div class="tabs" role="group" aria-label="What-if type">
+          <button data-mode="buy" aria-pressed="true">We buy</button>
+          <button data-mode="sell" aria-pressed="false">We sell</button>
+          <button data-mode="target" aria-pressed="false">Get break-even to…</button>
+        </div>
+        <div class="form" id="wForm">
+          <label id="wQtyL">Quantity <input id="wQty" type="number" step="any" min="0"></label>
+          <label id="wAmtL">or spend <input id="wAmt" type="number" step="any" min="0"></label>
+          <label id="wTargetL" hidden>Target break-even <input id="wTarget" type="number" step="any" min="0"></label>
+          <label>At price <input id="wPrice" type="number" step="any" min="0"></label>
+          <label>Fee % <input id="wFee" type="number" step="0.01" min="0"></label>
+        </div>
+        <dl class="result" id="wResult"></dl>
+      </section>
+
+      <section class="panel">
+        <h2>Ask about your trades</h2>
+        <textarea id="askQ" rows="3" style="width:100%" placeholder="e.g. Which coin is furthest from break-even? What happens if ETH drops 20%?"></textarea>
+        <div class="chips" id="askChips">
+          <button>Summarise my portfolio</button>
+          <button>Which coins are furthest from break-even?</button>
+          <button>What did I realise this financial year?</button>
+          <button>Where am I paying the most in fees?</button>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center"><button class="primary" id="askBtn">Ask</button><span class="muted" id="askStatus" style="font-size:13px"></span></div>
+        <div class="answer" id="askA"></div>
+        <p class="muted" style="font-size:12px;margin:10px 0 0">Answers are generated from your trade data for your own analysis. They aren't financial advice.</p>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2 id="tradeHead">Add a trade</h2>
+      <form class="form" id="tradeForm" autocomplete="off">
+        <label>Date <input name="date" type="date" required></label>
+        <label>Coin <input name="coin" placeholder="BTC" required list="coinList" style="text-transform:uppercase"></label>
+        <label>Buy / sell <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+        <label>Quantity <input name="qty" type="number" step="any" min="0" required></label>
+        <label>Price per coin <input name="price" type="number" step="any" min="0" required></label>
+        <label>Fee ($) <input name="fee" type="number" step="any" min="0" value="0"></label>
+        <label>Exchange <input name="exchange" placeholder="optional" list="exList"></label>
+        <label class="wide">Notes <input name="notes" placeholder="optional"></label>
+        <div style="display:flex;gap:8px"><button class="primary" type="submit" id="saveBtn">Add trade</button><button type="button" class="ghost" id="cancelEdit" hidden>Cancel</button></div>
+      </form>
+      <datalist id="coinList"></datalist><datalist id="exList"></datalist>
+      <p class="muted" id="formTotal" style="font-size:13px;margin:8px 0 0"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Trades <span class="spacer"></span>
+        <select id="filter" class="small"><option value="">All coins</option></select>
+        <label class="small" style="font-weight:600;font-size:13px"><span class="sr">Import CSV</span>
+          <button type="button" class="small" id="importBtn">Import CSV</button>
+          <input type="file" id="importFile" accept=".csv,text/csv" hidden></label>
+        <button class="small" id="exportBtn">Export CSV</button>
+      </h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Date</th><th class="left">Coin</th><th class="left">Side</th><th>Qty</th><th>Price</th><th>Fee</th><th>Total</th><th class="left">Exchange</th><th class="left">Notes</th><th></th></tr></thead>
+        <tbody id="tradeBody"></tbody>
+      </table></div>
+      <p class="warn" id="warnings"></p>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="firebase-config.js"></script>
+<script type="module">
+import * as C from './js/calc.js';
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+
+const $ = id => document.getElementById(id);
+const cfg = window.CRYPTO_FIREBASE_CONFIG || {};
+if (!cfg.apiKey || cfg.apiKey.startsWith('YOUR')) { $('setupMsg').hidden = false; throw new Error('Firebase not configured'); }
+
+const app = initializeApp(cfg);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const functions = getFunctions(app, window.CRYPTO_FUNCTIONS_REGION || 'australia-southeast1');
+
+// ---------- state ----------
+let trades = [];            // [{id, ...}]
+let pos = {};               // from calc.positions
+let live = {};              // COIN -> live price
+let manual = load('manualPrices', {}); // COIN -> override
+let selected = '';
+let mode = 'buy';
+let editingId = null;
+let unsub = null;
+const settings = { currency: load('currency', 'AUD'), feeRate: load('feeRate', 0.5) };
+$('currency').value = settings.currency; $('feeRate').value = settings.feeRate;
+
+function load(k, d) { try { const v = localStorage.getItem('cp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
+function save(k, v) { try { localStorage.setItem('cp_' + k, JSON.stringify(v)); } catch {} }
+const fee = () => (Number($('feeRate').value) || 0) / 100;
+
+// ---------- formatting ----------
+const money = (n, dp) => n == null || !isFinite(n) ? '–' : new Intl.NumberFormat('en-AU', { style: 'currency', currency: settings.currency, maximumFractionDigits: dp ?? (Math.abs(n) < 1 && n !== 0 ? 6 : Math.abs(n) < 100 ? 4 : 2) }).format(n);
+const qty = n => n == null ? '–' : new Intl.NumberFormat('en-AU', { maximumFractionDigits: 8 }).format(n);
+const pct = n => n == null || !isFinite(n) ? '–' : (n > 0 ? '+' : '') + (n * 100).toFixed(1) + '%';
+const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(msg) { $('toast').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').textContent = '', 3500); }
+const priceOf = coin => manual[coin] > 0 ? manual[coin] : live[coin];
+
+// ---------- auth ----------
+$('signinBtn').onclick = async () => {
+  $('signinMsg').textContent = '';
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { $('signinMsg').textContent = e.code === 'auth/unauthorized-domain' ? 'Add this site to Firebase → Authentication → Settings → Authorized domains.' : e.message; }
+};
+$('signout').onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  if (unsub) { unsub(); unsub = null; }
+  $('signin').hidden = !!user; $('app').hidden = !user; $('settings').hidden = !user;
+  if (!user) { trades = []; return; }
+  $('who').textContent = user.email;
+  unsub = onSnapshot(collection(db, 'trades'), snap => {
+    trades = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    recompute();
+  }, err => {
+    $('app').hidden = true; $('signin').hidden = false;
+    $('signinMsg').textContent = err.code === 'permission-denied'
+      ? `${user.email} isn't on the allowed list. Add it to firestore.rules and functions/index.js, then deploy.` : err.message;
+  });
+});
+
+// ---------- prices (CoinGecko, free, no key) ----------
+const KNOWN = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', XRP: 'ripple', ADA: 'cardano', DOGE: 'dogecoin', DOT: 'polkadot', LINK: 'chainlink', AVAX: 'avalanche-2', MATIC: 'matic-network', POL: 'polygon-ecosystem-token', LTC: 'litecoin', BNB: 'binancecoin', USDT: 'tether', USDC: 'usd-coin', TRX: 'tron', SHIB: 'shiba-inu', ATOM: 'cosmos', XLM: 'stellar', UNI: 'uniswap', BCH: 'bitcoin-cash', NEAR: 'near', APT: 'aptos', ARB: 'arbitrum', OP: 'optimism', SUI: 'sui', PEPE: 'pepe', HBAR: 'hedera-hashgraph', TON: 'the-open-network', INJ: 'injective-protocol', RNDR: 'render-token', RENDER: 'render-token', FET: 'fetch-ai', ALGO: 'algorand', XMR: 'monero', ETC: 'ethereum-classic', AAVE: 'aave', MKR: 'maker', KAS: 'kaspa', SEI: 'sei-network', TIA: 'celestia', WIF: 'dogwifcoin', BONK: 'bonk', HYPE: 'hyperliquid' };
+const idCache = load('coinIds', {});
+async function coinId(sym) {
+  if (KNOWN[sym]) return KNOWN[sym];
+  if (idCache[sym]) return idCache[sym];
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/search?query=' + encodeURIComponent(sym));
+    const j = await r.json();
+    const hit = (j.coins || []).find(c => c.symbol?.toUpperCase() === sym);
+    if (hit) { idCache[sym] = hit.id; save('coinIds', idCache); return hit.id; }
+  } catch {}
+  return '';
+}
+let lastFetch = 0;
+async function fetchPrices(force) {
+  const coins = Object.keys(pos).filter(c => pos[c].qty > 0 || c === selected);
+  if (!coins.length || (!force && Date.now() - lastFetch < 60000)) return;
+  lastFetch = Date.now();
+  const ids = {};
+  for (const c of coins) { const id = pos[c].coinId || await coinId(c); if (id) ids[id] = c; }
+  if (!Object.keys(ids).length) return;
+  try {
+    const vs = settings.currency.toLowerCase();
+    const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${Object.keys(ids).join(',')}&vs_currencies=${vs}`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    for (const [id, c] of Object.entries(ids)) if (j[id]?.[vs]) live[c] = j[id][vs];
+    $('priceStamp').textContent = 'Live prices from CoinGecko · ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+  } catch (e) { $('priceStamp').textContent = 'Couldn’t fetch live prices (' + e.message + '). Type prices in the table.'; }
+  render();
+}
+setInterval(() => !$('app').hidden && fetchPrices(), 60000);
+$('refresh').onclick = () => fetchPrices(true);
+
+// ---------- compute + render ----------
+function recompute() {
+  pos = C.positions(trades);
+  const coins = Object.keys(pos).sort((a, b) => (pos[b].netInvested) - (pos[a].netInvested));
+  if (!selected || !pos[selected]) selected = coins.find(c => pos[c].qty > 0) || coins[0] || '';
+  $('coinList').innerHTML = coins.map(c => `<option value="${esc(c)}">`).join('');
+  $('exList').innerHTML = [...new Set(trades.map(t => t.exchange).filter(Boolean))].map(e => `<option value="${esc(e)}">`).join('');
+  const f = $('filter').value;
+  $('filter').innerHTML = '<option value="">All coins</option>' + coins.map(c => `<option ${c === f ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  $('wCoin').innerHTML = coins.map(c => `<option ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  render();
+  fetchPrices();
+}
+
+function render() {
+  const sf = fee();
+  const coins = Object.keys(pos).sort((a, b) => pos[b].netInvested - pos[a].netInvested);
+  let value = 0, net = 0, total = 0, real = 0, priced = true;
+  $('posBody').innerHTML = coins.map(c => {
+    const p = pos[c], px = priceOf(c), be = C.breakEven(p, sf).cashBreakEven, u = C.unrealized(p, px, sf);
+    real += p.realized; net += p.netInvested;
+    if (p.qty > 0 && !(px > 0)) priced = false;
+    value += u.value; total += px > 0 || !p.qty ? u.total : 0;
+    const move = C.moveNeeded(px, be);
+    return `<tr class="pick ${c === selected ? 'sel' : ''}" data-coin="${esc(c)}">
+      <td><b>${esc(c)}</b>${p.qty ? '' : ' <span class="muted">(closed)</span>'}</td>
+      <td class="num">${qty(p.qty)}</td>
+      <td class="num">${p.qty ? money(p.avgCost) : '–'}</td>
+      <td><input class="price-in" data-price="${esc(c)}" type="number" step="any" placeholder="${px ? '' : 'enter'}" value="${px ?? ''}" title="${manual[c] ? 'Manual price (clear to use live)' : 'Live price'}" ${manual[c] ? 'style="border-color:var(--accent)"' : ''}></td>
+      <td class="num">${p.qty && px ? money(u.value, 2) : '–'}</td>
+      <td class="num ${cls(p.qty ? u.total : p.realized)}">${p.qty ? (px ? money(u.total, 2) : '–') : money(p.realized, 2)}</td>
+      <td class="num"><b>${p.qty ? (be === 0 ? '<span class="up">In profit</span>' : money(be)) : '–'}</b></td>
+      <td class="num ${move == null ? '' : move <= 0 ? 'up' : 'down'}">${p.qty && move != null ? (move <= 0 ? 'Above ✓' : pct(move)) : '–'}</td></tr>`;
+  }).join('');
+  $('posEmpty').hidden = coins.length > 0;
+  $('tValue').textContent = priced ? money(value, 2) : money(value, 2) + '*';
+  $('tValue').nextElementSibling.textContent = priced ? 'after sell fees' : '* some coins have no price yet';
+  $('tNet').textContent = money(net, 2);
+  $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
+  $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
+  $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
+  renderTrades(); renderWhatIf();
+}
+
+$('posBody').addEventListener('click', e => {
+  if (e.target.matches('input')) return;
+  const tr = e.target.closest('tr[data-coin]'); if (!tr) return;
+  selected = tr.dataset.coin; $('wCoin').value = selected; $('wPrice').value = ''; render();
+});
+$('posBody').addEventListener('change', e => {
+  const c = e.target.dataset.price; if (!c) return;
+  const v = Number(e.target.value);
+  if (v > 0 && v !== live[c]) manual[c] = v; else delete manual[c];
+  save('manualPrices', manual); render();
+});
+
+function renderTrades() {
+  const f = $('filter').value;
+  const list = C.sortTrades(trades).reverse().filter(t => !f || t.coin === f);
+  $('tradeBody').innerHTML = list.map(t => `<tr>
+    <td class="left num">${esc(t.date)}</td><td class="left"><b>${esc(t.coin)}</b></td>
+    <td class="left"><span class="pill ${t.side}">${t.side === 'sell' ? 'Sell' : 'Buy'}</span></td>
+    <td class="num">${qty(t.qty)}</td><td class="num">${money(t.price)}</td><td class="num">${money(t.fee || 0, 2)}</td>
+    <td class="num">${money(t.qty * t.price + (t.side === 'sell' ? -1 : 1) * (t.fee || 0), 2)}</td>
+    <td class="left">${esc(t.exchange)}</td><td class="left muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(t.notes)}</td>
+    <td><div class="row-actions"><button class="small ghost" data-edit="${t.id}">Edit</button><button class="small ghost danger" data-del="${t.id}">Delete</button></div></td></tr>`).join('')
+    || '<tr><td colspan="10" class="muted left">No trades.</td></tr>';
+  $('warnings').innerHTML = Object.values(pos).flatMap(p => p.warnings).map(esc).join('<br>');
+}
+
+// ---------- what-if ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('wTargetL').hidden = mode !== 'target'; $('wQtyL').hidden = mode === 'target'; $('wAmtL').hidden = mode !== 'buy';
+  renderWhatIf();
+});
+$('wCoin').onchange = () => { selected = $('wCoin').value; $('wPrice').value = ''; render(); };
+['wQty', 'wPrice', 'wFee', 'wTarget'].forEach(id => $(id).oninput = renderWhatIf);
+$('wAmt').oninput = () => { const px = Number($('wPrice').value) || priceOf(selected); if (px > 0 && $('wAmt').value) $('wQty').value = +(Number($('wAmt').value) / (px * (1 + (Number($('wFee').value) || 0) / 100))).toFixed(8); renderWhatIf(); };
+$('wQty').addEventListener('input', () => $('wAmt').value = '');
+
+function renderWhatIf() {
+  const p = pos[selected], out = $('wResult');
+  if (!p) { out.innerHTML = ''; $('wNow').value = ''; $('wBE').value = ''; return; }
+  const now = priceOf(selected);
+  if ($('wFee').value === '') $('wFee').value = $('feeRate').value;
+  const f = (Number($('wFee').value) || 0) / 100, sf = fee();
+  const be0 = C.breakEven(p, sf).cashBreakEven;
+  $('wNow').value = now ?? ''; $('wBE').value = be0 == null ? '–' : be0 === 0 ? 'In profit' : money(be0);
+  const px = Number($('wPrice').value) || now;
+  $('wPrice').placeholder = now ? String(now) : 'price';
+  const row = (k, v, c = '') => `<dt>${k}</dt><dd class="${c}">${v}</dd>`;
+  const beRow = (be, label = 'New break-even') => row(label, be == null ? '–' : be === 0 ? 'In profit at any price' : `<span class="big">${money(be)}</span>`)
+    + (be && now ? row('Move needed from now', pct(C.moveNeeded(now, be)), C.moveNeeded(now, be) > 0 ? 'down' : 'up') : '')
+    + (be != null && be0 ? row('Change vs today', pct(be0 ? be / be0 - 1 : null)) : '');
+  if (!(px > 0)) { out.innerHTML = '<p class="full">Enter a price (no live price for this coin).</p>'; return; }
+
+  if (mode === 'buy') {
+    const q = Number($('wQty').value);
+    if (!(q > 0)) { out.innerHTML = `<p class="full">Enter how much ${esc(selected)} you'd buy (or how much to spend) at ${money(px)}.</p>`; return; }
+    const r = C.whatIfBuy(p, q, px, f, sf);
+    out.innerHTML = row('Cost incl. fee', money(r.spend, 2)) + row('New holding', qty(r.position.qty) + ' ' + esc(selected)) + row('New avg cost', money(r.position.avgCost)) + beRow(r.cashBreakEven);
+  } else if (mode === 'sell') {
+    if (!p.qty) { out.innerHTML = '<p class="full">Nothing held to sell.</p>'; return; }
+    const q = Math.min(Number($('wQty').value) || 0, p.qty);
+    if (!(q > 0)) { out.innerHTML = `<p class="full">Enter how much ${esc(selected)} you'd sell (you hold ${qty(p.qty)}).</p>`; return; }
+    const r = C.whatIfSell(p, q, px, f);
+    out.innerHTML = row('Cash received (after fee)', money(r.proceeds, 2)) + row('Profit/loss on this sale', money(r.realizedOnSale, 2), cls(r.realizedOnSale))
+      + (r.overallResult != null ? row('Overall result on ' + esc(selected), `<span class="big ${cls(r.overallResult)}">${money(r.overallResult, 2)}</span>`)
+        : row('Left holding', qty(r.position.qty) + ' ' + esc(selected)) + beRow(r.cashBreakEven, 'Break-even on what’s left'))
+      + (Number($('wQty').value) > p.qty ? '<p class="full">Capped at what you hold.</p>' : '');
+  } else {
+    const T = Number($('wTarget').value);
+    if (!(T > 0)) { out.innerHTML = `<p class="full">Enter the break-even you'd like (today it's ${be0 ? money(be0) : '–'}), and we'll work out how much to buy at ${money(px)}.</p>`; return; }
+    const r = C.buyToReach(p, T, px, f, sf);
+    out.innerHTML = r.error ? `<p class="full">${esc(r.error)}</p>` : r.note ? `<p class="full">${esc(r.note)}</p>`
+      : row('Buy', `<span class="big">${qty(r.qty)} ${esc(selected)}</span>`) + row('Costing (incl. fee)', money(r.spend, 2)) + row('New holding', qty(p.qty + r.qty)) + row('New break-even', money(T));
+  }
+}
+$('feeRate').oninput = () => { save('feeRate', $('feeRate').value); $('wFee').value = $('feeRate').value; render(); };
+$('currency').onchange = () => { settings.currency = $('currency').value; save('currency', settings.currency); live = {}; fetchPrices(true); render(); toast('Prices now in ' + settings.currency + '. Trade prices should be entered in the same currency.'); };
+
+// ---------- add / edit / delete ----------
+const form = $('tradeForm');
+form.date.value = new Date().toISOString().slice(0, 10);
+const showTotal = () => { const q = +form.qty.value, p = +form.price.value, fe = +form.fee.value || 0; $('formTotal').textContent = q && p ? `Total ${form.side.value === 'sell' ? 'received' : 'cost'}: ${money(q * p + (form.side.value === 'sell' ? -fe : fe), 2)}` : ''; };
+form.addEventListener('input', showTotal);
+form.onsubmit = async e => {
+  e.preventDefault();
+  const coin = form.coin.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const t = { date: form.date.value, coin, side: form.side.value, qty: +form.qty.value, price: +form.price.value, fee: +form.fee.value || 0,
+    exchange: form.exchange.value.trim(), notes: form.notes.value.trim(), coinId: pos[coin]?.coinId || await coinId(coin) };
+  if (!(t.qty > 0) || !(t.price > 0)) return toast('Quantity and price must be above zero.');
+  $('saveBtn').disabled = true;
+  try {
+    if (editingId) { await updateDoc(doc(db, 'trades', editingId), t); toast('Trade updated'); }
+    else { await addDoc(collection(db, 'trades'), { ...t, createdAt: Date.now(), by: auth.currentUser.email }); toast(`Added ${t.side} of ${qty(t.qty)} ${coin}`); }
+    resetForm();
+  } catch (err) { toast('Couldn’t save: ' + err.message); }
+  $('saveBtn').disabled = false;
+};
+function resetForm() {
+  editingId = null; const d = form.date.value; form.reset(); form.date.value = d; form.fee.value = 0;
+  $('tradeHead').textContent = 'Add a trade'; $('saveBtn').textContent = 'Add trade'; $('cancelEdit').hidden = true; showTotal();
+}
+$('cancelEdit').onclick = resetForm;
+$('tradeBody').addEventListener('click', async e => {
+  const ed = e.target.dataset.edit, del = e.target.dataset.del;
+  if (ed) {
+    const t = trades.find(x => x.id === ed); editingId = ed;
+    for (const k of ['date', 'coin', 'side', 'qty', 'price', 'fee', 'exchange', 'notes']) form[k].value = t[k] ?? '';
+    $('tradeHead').textContent = 'Edit trade'; $('saveBtn').textContent = 'Save changes'; $('cancelEdit').hidden = false;
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' }); showTotal();
+  }
+  if (del) {
+    if (e.target.dataset.armed !== '1') { e.target.dataset.armed = '1'; e.target.textContent = 'Sure?'; setTimeout(() => { e.target.dataset.armed = ''; e.target.textContent = 'Delete'; }, 3000); return; }
+    try { await deleteDoc(doc(db, 'trades', del)); toast('Trade deleted'); } catch (err) { toast(err.message); }
+  }
+});
+$('filter').onchange = renderTrades;
+
+// ---------- CSV ----------
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async () => {
+  const file = $('importFile').files[0]; if (!file) return;
+  const { trades: rows, skipped } = C.rowsToTrades(C.parseCSV(await file.text()));
+  $('importFile').value = '';
+  if (!rows.length) return toast('No trades found. Columns needed: date, coin, side (buy/sell), qty, price (fee optional).');
+  // skip exact duplicates of trades already saved
+  const key = t => [t.date, t.coin, t.side, +t.qty, +t.price].join('|');
+  const have = new Set(trades.map(key));
+  const fresh = rows.filter(t => !have.has(key(t)));
+  const dupes = rows.length - fresh.length;
+  if (!fresh.length) return toast(`All ${dupes} trades in that file are already here.`);
+  try {
+    for (let i = 0; i < fresh.length; i += 400) {
+      const b = writeBatch(db);
+      for (const t of fresh.slice(i, i + 400)) b.set(doc(collection(db, 'trades')), { ...t, coinId: KNOWN[t.coin] || idCache[t.coin] || '', createdAt: Date.now() + i, by: auth.currentUser.email, source: file.name });
+      await b.commit();
+    }
+    toast(`Imported ${fresh.length} trades` + (dupes ? `, skipped ${dupes} already here` : '') + (skipped.length ? `, ${skipped.length} rows unreadable` : ''));
+  } catch (err) { toast('Import failed: ' + err.message); }
+};
+$('exportBtn').onclick = () => {
+  const blob = new Blob([C.toCSV(trades)], { type: 'text/csv' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `crypto-trades-${new Date().toISOString().slice(0, 10)}.csv` });
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+// ---------- ask ----------
+$('askChips').onclick = e => { if (e.target.tagName === 'BUTTON') { $('askQ').value = e.target.textContent; ask(); } };
+$('askBtn').onclick = ask;
+$('askQ').onkeydown = e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) ask(); };
+async function ask() {
+  const q = $('askQ').value.trim(); if (!q) return;
+  $('askBtn').disabled = true; $('askStatus').textContent = 'Thinking…'; $('askA').textContent = '';
+  const sf = fee();
+  const summary = Object.values(pos).map(p => {
+    const px = priceOf(p.coin), be = C.breakEven(p, sf), u = C.unrealized(p, px, sf);
+    return { coin: p.coin, holding: p.qty, avgCost: p.avgCost, priceNow: px ?? null, cashBreakEven: be.cashBreakEven, costBreakEven: be.costBreakEven,
+      netInvested: p.netInvested, realized: p.realized, valueNow: px ? u.value : null, overallPL: px ? u.total : null, feesPaid: p.fees, trades: p.trades };
+  });
+  try {
+    const res = await httpsCallable(functions, 'ask', { timeout: 120000 })({
+      question: q, currency: settings.currency, sellFeePct: Number($('feeRate').value) || 0, today: new Date().toISOString().slice(0, 10),
+      positions: summary, trades: C.sortTrades(trades).slice(-500).map(({ date, coin, side, qty, price, fee, exchange, notes }) => ({ date, coin, side, qty, price, fee, exchange, notes })),
+    });
+    $('askA').textContent = res.data.answer; $('askStatus').textContent = '';
+  } catch (e) {
+    $('askStatus').textContent = e.code === 'functions/not-found' || e.code === 'functions/internal' && /not found/i.test(e.message)
+      ? 'The Ask feature isn’t deployed yet (see README step 7).' : 'Couldn’t answer: ' + e.message;
+  }
+  $('askBtn').disabled = false;
+}
+</script>
+</body>
+</html>

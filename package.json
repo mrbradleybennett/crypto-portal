@@ -1,0 +1,13 @@
+{
+  "name": "crypto-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/calc.test.mjs",
+    "serve": "firebase emulators:start",
+    "deploy": "firebase deploy"
+  },
+  "devDependencies": {
+    "firebase-tools": "13.29.1"
+  }
+}
