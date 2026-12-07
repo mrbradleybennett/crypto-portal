@@ -663,10 +663,10 @@ function renderStrategy() {
     const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
     const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
     const share = v => total > 0 ? v / total : 0;
-    const head = budget - inCrypto, headCommitted = budget - net;
+    const head = budget - inCrypto, headCommitted = budget - net, canBuy = budget - coins;
     const verdict = total <= 0 ? 'Enter the total to see the split.'
-      : head >= 0 ? `Crypto accounts are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, under the agreed <b>${g.pct}%</b>. Room to add <b class="up">${money(head, 0)}</b> before reaching it.`
-      : `Crypto accounts are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, over the agreed <b>${g.pct}%</b> by <b class="down">${money(-head, 0)}</b>.`;
+      : head >= 0 ? `Crypto accounts (crypto + AUD cash) are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, under the agreed <b>${g.pct}%</b>. Room to add <b class="up">${money(head, 0)}</b> to the accounts before reaching it.`
+      : `Crypto accounts (crypto + AUD cash) are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, over the agreed <b>${g.pct}%</b> by <b class="down">${money(-head, 0)}</b>.`;
     return `<section class="panel" style="display:flex;flex-direction:column;gap:12px">
       <h2 style="margin:0">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span></h2>
       <div class="kv">
@@ -700,7 +700,14 @@ function renderStrategy() {
           <td class="num ${cls(r.pl)}">${money(r.pl, 0)}</td><td class="num ${cls(r.pl)}">${P(share(r.pl))}</td></tr>`).join('')}
           <tr style="font-weight:700"><td>${g.name} total</td><td class="num">${money(coins, 0)}</td><td class="num">${money(cash, 0)}</td><td class="num">${money(inCrypto, 0)}</td><td class="num">${P(share(inCrypto))}</td><td class="num ${cls(pl)}">${money(pl, 0)}</td><td class="num ${cls(pl)}">${P(share(pl))}</td></tr></tbody>
       </table></div>
-      <p class="muted" style="font-size:13px;margin:0">By money committed: ${money(net, 0)} has gone into crypto (bought minus sold) against the ${money(budget, 0)} agreed. ${headCommitted >= 0 ? `<span class="up">${money(headCommitted, 0)} left</span>` : `<span class="down">${money(-headCommitted, 0)} over</span>`}.</p>
+      <div class="verdict" style="border-color:${canBuy > 0 ? '#1f5a3d' : '#5a2a2a'}">
+        <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">How much more crypto we can buy</div>
+        ${total <= 0 ? 'Enter the total to work this out.' : canBuy > 0
+          ? `<b class="up" style="font-size:20px">${money(canBuy, 0)}</b> at today's prices: the agreed ${money(budget, 0)} minus ${money(coins, 0)} of crypto already held.<br>
+             <span class="muted">${cash >= canBuy ? `The ${money(cash, 0)} AUD cash already in CoinSpot covers it, leaving ${money(cash - canBuy, 0)} cash over the strategy.` : cash > 0 ? `Use the ${money(cash, 0)} AUD cash already in CoinSpot, plus deposit ${money(canBuy - cash, 0)} more.` : `There's no AUD cash in CoinSpot, so this would be a new deposit.`}</span>`
+          : `<b class="down" style="font-size:20px">$0</b>. Crypto held (${money(coins, 0)}) is already ${money(-canBuy, 0)} over the agreed ${money(budget, 0)} at today's prices.${cash > 0 ? `<br><span class="muted">The ${money(cash, 0)} AUD cash in CoinSpot is outside the strategy amount.</span>` : ''}`}
+      </div>
+      <p class="muted" style="font-size:13px;margin:0">By money committed (bought minus sold, not counting AUD cash in CoinSpot): ${money(net, 0)} has gone into crypto against the ${money(budget, 0)} agreed. ${headCommitted >= 0 ? `<span class="up">${money(headCommitted, 0)} left</span>` : `<span class="down">${money(-headCommitted, 0)} over</span>`}.</p>
     </section>`;
   }).join('');
 }
