@@ -36,7 +36,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;cursor:pointer}
 .card:hover{border-color:var(--muted)} .card.sel{border-color:var(--accent)}
 .card h3{margin:0;font-size:15px} .card .owners{font-size:12px;color:var(--muted)}
-.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#strategyCards .kv{grid-template-columns:repeat(3,1fr)}
+@media (max-width:520px){.kv{grid-template-columns:repeat(2,1fr)}}
 .kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
 .card table{font-size:13px} .card th,.card td{padding:5px 6px}
 .viewbar{display:flex;gap:6px;flex-wrap:wrap}
@@ -78,7 +80,7 @@ button:disabled{opacity:.5;cursor:default}
 .muted{color:var(--muted)}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)} .down{color:var(--down)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .tile .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .tile .value{font-family:var(--mono);font-size:22px;font-weight:700;margin-top:4px}
@@ -169,7 +171,8 @@ tbody tr.sel{background:#1d2633}
     <div class="tiles">
       <div class="tile"><div class="label">Portfolio value</div><div class="value" id="tValue">–</div><div class="sub">after sell fees</div></div>
       <div class="tile"><div class="label">Cash still in</div><div class="value" id="tNet">–</div><div class="sub">bought minus sold</div></div>
-      <div class="tile"><div class="label">Overall profit / loss</div><div class="value" id="tTotal">–</div><div class="sub" id="tTotalPct"></div><div class="sub" id="tAfterTax" style="margin-top:4px"></div></div>
+      <div class="tile"><div class="label">Overall profit / loss</div><div class="value" id="tTotal">–</div><div class="sub" id="tTotalPct"></div></div>
+      <div class="tile"><div class="label">Profit / loss after tax</div><div class="value" id="tAfterTax">–</div><div class="sub" id="tAfterTaxSub"></div></div>
       <div class="tile"><div class="label">Realised so far</div><div class="value" id="tReal">–</div><div class="sub">from sells</div></div>
     </div>
 
@@ -503,7 +506,8 @@ function render() {
   $('tNet').textContent = money(net, 2);
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
-  $('tAfterTax').innerHTML = `After tax at ${taxPct()}%: <b class="num ${cls(total)}">${money(afterTax(total), 0)}</b>`;
+  $('tAfterTax').textContent = money(afterTax(total), 2); $('tAfterTax').className = 'value ' + cls(total);
+  $('tAfterTaxSub').textContent = `at ${taxPct()}% top personal rate`;
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
   renderViewbar(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
 }
@@ -529,13 +533,14 @@ function renderSummary() {
         <div><span>Cash in</span><b>${money(t.net, 0)}</b></div>
         <div><span>Value now</span><b>${money(t.value, 0)}</b></div>
         <div><span>Overall P/L</span><b class="${cls(t.total)}">${money(t.total, 0)}</b></div>
+        <div><span>After tax (${taxPct()}%)</span><b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
       </div>
       ${held.length ? `<div class="tw"><table><thead><tr><th>Coin</th><th>Holding</th><th>Price</th><th>Cost B/E</th><th>All-cash B/E</th><th>Move</th></tr></thead><tbody>${held.map(p => {
         const px = priceOf(p.coin), be = C.breakEven(p, sf), mv = C.moveNeeded(px, be.cashBreakEven);
         return `<tr><td><b>${esc(p.coin)}</b></td><td class="num">${qty(+p.qty.toFixed(p.qty > 100 ? 2 : 6))}</td><td class="num">${px ? money(px, px < 10 ? 4 : 0) : '–'}</td>
           <td class="num">${money(be.costBreakEven, be.costBreakEven < 10 ? 4 : 0)}</td><td class="num"><b>${be.cashBreakEven === 0 ? 'In profit' : money(be.cashBreakEven, be.cashBreakEven < 10 ? 4 : 0)}</b></td>
           <td class="num ${mv == null ? '' : mv <= 0 ? 'up' : 'down'}">${mv == null ? '–' : mv <= 0 ? '✓' : pct(mv)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">No coins held.</p>'}
-      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b> · Overall P/L after tax at ${taxPct()}%: <b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
+      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b></div>
     </div>`;
   }).join('');
 }
@@ -551,13 +556,14 @@ function renderPeople() {
         <div><span>Cash in</span><b>${money(t.net, 0)}</b></div>
         <div><span>Value now</span><b>${money(t.value, 0)}</b></div>
         <div><span>Overall P/L</span><b class="${cls(t.total)}">${money(t.total, 0)}</b></div>
+        <div><span>After tax (${taxPct()}%)</span><b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
       </div>
       ${held.length ? `<div class="tw"><table><thead><tr><th>Coin</th><th>Share held</th><th>Value</th><th>Cost B/E</th><th>All-cash B/E</th><th>Move</th></tr></thead><tbody>${held.map(p => {
         const px = priceOf(p.coin), be = C.breakEven(p, sf), mv = C.moveNeeded(px, be.cashBreakEven), u = C.unrealized(p, px, sf);
         return `<tr><td><b>${esc(p.coin)}</b></td><td class="num">${qty(+p.qty.toFixed(p.qty > 100 ? 2 : 6))}</td><td class="num">${px ? money(u.value, 0) : '–'}</td>
           <td class="num">${money(be.costBreakEven, be.costBreakEven < 10 ? 4 : 0)}</td><td class="num"><b>${be.cashBreakEven === 0 ? 'In profit' : money(be.cashBreakEven, be.cashBreakEven < 10 ? 4 : 0)}</b></td>
           <td class="num ${mv == null ? '' : mv <= 0 ? 'up' : 'down'}">${mv == null ? '–' : mv <= 0 ? '✓' : pct(mv)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">No coins held.</p>'}
-      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b> · Overall P/L after tax at ${taxPct()}%: <b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
+      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b></div>
     </div>`;
   }).join('');
 }
@@ -613,8 +619,9 @@ function renderBuyMore() {
 function markChip() { document.querySelectorAll('#bmChips button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.amt) === (Number($('bmSpend').value) || 0)))); }
 $('bmChips').onclick = e => { const b = e.target.closest('button[data-amt]'); if (b) { $('bmSpend').value = b.dataset.amt; renderBuyMore(); } };
 // ---------- strategy settings (saved in Firestore settings/strategy) ----------
-const STRAT_DEFAULT = { epicTotal: 803000, epicPct: 33, benTotal: 3504186, benPct: 20, taxPct: 47, cash: {} };
-let strat = { ...STRAT_DEFAULT, ...load('strategy', {}) };
+const STRAT_DEFAULT = { epicTotal: 803000, epicPct: 33, benTotal: 3504186, benPct: 20, taxPct: 47, cash: { 'epic-ip': 225200.17 } };
+const mergeStrat = d => ({ ...STRAT_DEFAULT, ...d, cash: { ...STRAT_DEFAULT.cash, ...(d?.cash || {}) } });
+let strat = mergeStrat(load('strategy', {}));
 const taxPct = () => Number(strat.taxPct ?? 47);
 const afterTax = v => v * (1 - taxPct() / 100);
 function fillStrategyInputs() {
@@ -634,7 +641,7 @@ let stratUnsub = null;
 function watchStrategy() {
   if (stratUnsub) stratUnsub();
   stratUnsub = onSnapshot(doc(db, 'settings', 'strategy'), d => {
-    if (d.exists()) { strat = { ...STRAT_DEFAULT, ...d.data(), cash: { ...(d.data().cash || {}) } }; save('strategy', strat); }
+    if (d.exists()) { strat = mergeStrat(d.data()); save('strategy', strat); }
     fillStrategyInputs(); render();
   }, () => { fillStrategyInputs(); });
 }
