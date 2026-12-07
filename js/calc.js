@@ -10,7 +10,7 @@ const EPS = 1e-12;
 /** Sort trades oldest first (by date, then createdAt). */
 export function sortTrades(trades) {
   return [...trades].sort((a, b) =>
-    String(a.date).localeCompare(String(b.date)) || (a.createdAt || 0) - (b.createdAt || 0));
+    String(a.ts || a.date).localeCompare(String(b.ts || b.date)) || (a.createdAt || 0) - (b.createdAt || 0));
 }
 
 /**
@@ -23,14 +23,15 @@ export function positions(trades) {
   for (const t of sortTrades(trades)) {
     const coin = String(t.coin || '').toUpperCase();
     if (!coin) continue;
-    const p = out[coin] ||= { coin, coinId: t.coinId || '', qty: 0, cost: 0, invested: 0, received: 0, realized: 0, fees: 0, trades: 0, warnings: [] };
+    const p = out[coin] ||= { coin, coinId: t.coinId || '', qty: 0, cost: 0, invested: 0, received: 0, realized: 0, fees: 0, trades: 0, warnings: [], realizedByFY: {} };
     if (t.coinId && !p.coinId) p.coinId = t.coinId;
     const q = Number(t.qty) || 0, px = Number(t.price) || 0, fee = Number(t.fee) || 0;
     p.trades++; p.fees += fee;
     if (t.side === 'sell') {
       let sellQty = q;
       if (sellQty > p.qty + EPS) {
-        p.warnings.push(`Sold ${q} on ${t.date} but only held ${round(p.qty, 8)}`);
+        // Exchanges round amounts; ignore shortfalls under 0.5% of the sale.
+        if (sellQty - p.qty > Math.max(1e-8, sellQty * 0.005)) p.warnings.push(`Sold ${q} ${coin} on ${t.date} but only held ${round(p.qty, 8)}`);
         sellQty = p.qty;
       }
       const avg = p.qty > EPS ? p.cost / p.qty : 0;
@@ -40,6 +41,8 @@ export function positions(trades) {
       p.qty -= sellQty;
       p.received += proceeds;
       p.realized += proceeds - costOfSold;
+      const fy = financialYear(t.date);
+      p.realizedByFY[fy] = (p.realizedByFY[fy] || 0) + proceeds - costOfSold;
       if (p.qty < EPS) { p.qty = 0; p.cost = 0; }
     } else {
       p.qty += q;
@@ -51,6 +54,42 @@ export function positions(trades) {
     p.avgCost = p.qty > EPS ? p.cost / p.qty : 0;
     p.netInvested = p.invested - p.received;
   }
+  return out;
+}
+
+/** Australian financial year label for a YYYY-MM-DD date, e.g. 2026-03-01 -> "FY26" (1 Jul 2025 – 30 Jun 2026). */
+export function financialYear(date) {
+  const [y, m] = String(date).split('-').map(Number);
+  return 'FY' + String((m >= 7 ? y + 1 : y) % 100).padStart(2, '0');
+}
+
+/** Positions worked out separately for each account: {accountId: positions(...)} */
+export function positionsByAccount(trades) {
+  const groups = {};
+  for (const t of trades) (groups[t.account || ''] ||= []).push(t);
+  return Object.fromEntries(Object.entries(groups).map(([a, ts]) => [a, positions(ts)]));
+}
+
+/**
+ * Add per-account positions together, each scaled by weight(accountId) (0..1).
+ * Each account keeps its own average cost; the combined position is their sum.
+ */
+export function combine(byAccount, weight = () => 1) {
+  const out = {};
+  for (const [acct, posMap] of Object.entries(byAccount)) {
+    const w = weight(acct);
+    if (!w) continue;
+    for (const p of Object.values(posMap)) {
+      const c = out[p.coin] ||= { coin: p.coin, coinId: p.coinId, qty: 0, cost: 0, invested: 0, received: 0, realized: 0, fees: 0, netInvested: 0, trades: 0, warnings: [], accounts: {}, realizedByFY: {} };
+      for (const [fy, v] of Object.entries(p.realizedByFY || {})) c.realizedByFY[fy] = (c.realizedByFY[fy] || 0) + v * w;
+      if (!c.coinId) c.coinId = p.coinId;
+      for (const k of ['qty', 'cost', 'invested', 'received', 'realized', 'fees', 'netInvested']) c[k] += p[k] * w;
+      c.trades += p.trades;
+      c.warnings.push(...p.warnings);
+      if (p.qty > 0) c.accounts[acct] = p.qty * w;
+    }
+  }
+  for (const c of Object.values(out)) c.avgCost = c.qty > EPS ? c.cost / c.qty : 0;
   return out;
 }
 
@@ -165,10 +204,51 @@ const ALIASES = {
   total: ['total', 'value', 'total (aud)', 'cost'],
   notes: ['notes', 'note', 'memo', 'description'],
   exchange: ['exchange', 'platform', 'venue'],
+  account: ['account'],
 };
+
+/**
+ * CoinSpot order history export: Transaction Date (DD/MM/YYYY hh:mm AM), Type, Market (BTC/AUD),
+ * Amount, Rate ex. fee, Fee AUD (inc GST), Total AUD, Total (inc GST).
+ * Coin-to-coin trades (e.g. XRP/BTC) become a sell of the first coin and a buy of the second,
+ * both valued in AUD using CoinSpot's Total AUD.
+ */
+export function isCoinSpot(rows) { return rows.length && 'market' in rows[0] && 'rate ex. fee' in rows[0] && 'total aud' in rows[0]; }
+function coinSpotDate(s) {
+  const m = String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return null;
+  let h = +m[4] % 12; if (/pm/i.test(m[6] || '')) h += 12;
+  const pad = n => String(n).padStart(2, '0');
+  const date = `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  return { date, ts: `${date}T${pad(h)}:${m[5]}` };
+}
+export function coinSpotToTrades(rows) {
+  const trades = [], skipped = [];
+  const num = s => Number(String(s).replace(/[^0-9.\-eE]/g, ''));
+  rows.forEach((r, i) => {
+    const d = coinSpotDate(r['transaction date']);
+    const side = /sell/i.test(r.type) ? 'sell' : /buy/i.test(r.type) ? 'buy' : '';
+    const [base, quote] = String(r.market).toUpperCase().split('/');
+    const qty = num(r.amount), feeAud = num(r['fee aud (inc gst)']) || 0, totalAud = num(r['total aud']);
+    if (!d || !side || !base || !quote || !(qty > 0) || !(totalAud > 0)) { skipped.push({ line: i + 2, reason: 'unreadable row' }); return; }
+    const common = { date: d.date, ts: d.ts, exchange: 'CoinSpot' };
+    if (quote === 'AUD') {
+      trades.push({ ...common, coin: base, side, qty, price: num(r['rate ex. fee']), fee: feeAud, notes: '' });
+      return;
+    }
+    // Coin-to-coin: value both legs in AUD. Sell: Total AUD is the net received; Buy: Total AUD is the cost.
+    const otherQty = num(r['total (inc gst)']);
+    const gross = side === 'sell' ? totalAud + feeAud : totalAud - feeAud;
+    const note = `Swap ${r.market} on CoinSpot`;
+    trades.push({ ...common, coin: base, side, qty, price: gross / qty, fee: feeAud, notes: note });
+    if (otherQty > 0) trades.push({ ...common, ts: d.ts + ':01', coin: quote, side: side === 'sell' ? 'buy' : 'sell', qty: otherQty, price: totalAud / otherQty, fee: 0, notes: note });
+  });
+  return { trades, skipped };
+}
 
 /** Turn CSV rows into trades. Returns {trades, skipped:[{line, reason}]} */
 export function rowsToTrades(rows) {
+  if (isCoinSpot(rows)) return coinSpotToTrades(rows);
   const trades = [], skipped = [];
   const pick = (r, key) => { for (const a of ALIASES[key]) if (r[a] != null && r[a] !== '') return r[a]; return ''; };
   const num = s => Number(String(s).replace(/[^0-9.\-eE]/g, ''));
@@ -185,13 +265,13 @@ export function rowsToTrades(rows) {
     const reason = !side ? 'no buy/sell' : !coin ? 'no coin' : !(qty > 0) ? 'no quantity' : !(price > 0) ? 'no price' : isNaN(d) ? 'bad date' : '';
     if (reason) { skipped.push({ line: i + 2, reason }); return; }
     trades.push({ date: d.toISOString().slice(0, 10), coin, side, qty, price, fee,
-      exchange: pick(r, 'exchange'), notes: pick(r, 'notes') });
+      exchange: pick(r, 'exchange'), notes: pick(r, 'notes'), account: pick(r, 'account') });
   });
   return { trades, skipped };
 }
 
 export function toCSV(trades) {
-  const cols = ['date', 'coin', 'side', 'qty', 'price', 'fee', 'exchange', 'notes'];
+  const cols = ['date', 'account', 'coin', 'side', 'qty', 'price', 'fee', 'exchange', 'notes'];
   const esc = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return [cols.join(','), ...sortTrades(trades).map(t => cols.map(c => esc(t[c])).join(','))].join('\n');
 }

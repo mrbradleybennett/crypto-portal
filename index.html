@@ -28,6 +28,18 @@ input,select,textarea,button{font:inherit;color:inherit}
 input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px;min-width:0}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .settings input{width:72px}
+#view{max-width:240px}
+.acct{font-size:12px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px}
+@media (max-width:520px){.cards{grid-template-columns:1fr}}
+.card .tw{overflow-x:auto}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;cursor:pointer}
+.card:hover{border-color:var(--muted)} .card.sel{border-color:var(--accent)}
+.card h3{margin:0;font-size:15px} .card .owners{font-size:12px;color:var(--muted)}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
+.card table{font-size:13px} .card th,.card td{padding:5px 6px}
+.tag{display:inline-block;padding:0 6px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-size:11px;margin:1px 2px 1px 0;color:var(--muted)}
 button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);padding:8px 14px;min-height:38px;font-weight:600}
 button:hover{border-color:var(--muted)}
 button.primary{background:var(--accent);border-color:var(--accent);color:#111}
@@ -90,6 +102,7 @@ tbody tr.sel{background:#1d2633}
     <div class="logo"><i>₿</i> Crypto Portal</div>
     <div class="spacer"></div>
     <div class="settings" id="settings" hidden>
+      <label>View <select id="view"></select></label>
       <label>Currency <select id="currency"><option>AUD</option><option>USD</option><option>EUR</option><option>GBP</option><option>NZD</option></select></label>
       <label title="Fee you'd pay to sell, used in every break-even">Sell fee % <input id="feeRate" type="number" step="0.01" min="0" value="0.5"></label>
       <button class="small ghost" id="refresh">↻ Prices</button>
@@ -120,13 +133,32 @@ tbody tr.sel{background:#1d2633}
     </div>
 
     <section class="panel">
-      <h2>Positions <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="priceStamp"></span></h2>
+      <h2>Summary by account <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px">Prices after a <span id="sumFee"></span>% sell fee</span></h2>
+      <div class="cards" id="sumCards"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Realised profit / loss by financial year <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px">Average-cost method, 1 July – 30 June</span></h2>
+      <div class="tablewrap"><table id="fyTable"></table></div>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">A guide for your own tracking, not tax advice. Your accountant may use a different cost-base method (e.g. FIFO or specific lots).</p>
+    </section>
+
+    <section class="panel">
+      <h2>By account <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px">Click an account to view just that one</span></h2>
       <div class="tablewrap"><table>
-        <thead><tr><th>Coin</th><th>Holding</th><th>Avg cost</th><th>Price now</th><th>Value</th><th>P/L</th><th title="Sell price that gets back all cash put into this coin">Break-even</th><th>Move needed</th></tr></thead>
+        <thead><tr><th>Account</th><th class="left">Owners</th><th>Cash still in</th><th>Value now</th><th>Overall P/L</th><th>Realised</th><th>Brad's share P/L</th><th>Rob's share P/L</th></tr></thead>
+        <tbody id="acctBody"></tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>Positions <span class="muted" id="viewName" style="font-weight:500;font-size:13px"></span> <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="priceStamp"></span></h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Coin</th><th>Holding</th><th>Avg cost</th><th>Price now</th><th>Value</th><th>P/L</th><th title="Sell price that covers what the coins you still hold cost">Cost break-even</th><th title="Sell price that gets back all cash put into this coin, including losses on earlier sells">Break-even (all cash back)</th><th>Move needed</th><th class="left">Held in</th></tr></thead>
         <tbody id="posBody"></tbody>
       </table></div>
       <p class="muted" id="posEmpty" style="margin:12px 0 0">No trades yet. Add your first one below, or import a CSV from your exchange.</p>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">Break-even = the price you'd need to sell everything you hold to get back every dollar you've put into that coin (after earlier sells and fees). Click a coin to run what-ifs. Type a price to override the live one.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0"><b>Cost break-even</b> = the sell price that covers what the coins you hold now cost. <b>All cash back</b> = the sell price that returns every dollar you've put into that coin, including losses already taken on earlier sells. Click a coin to run what-ifs. Type a price to override the live one.</p>
     </section>
 
     <div class="grid2">
@@ -150,6 +182,7 @@ tbody tr.sel{background:#1d2633}
           <label>Fee % <input id="wFee" type="number" step="0.01" min="0"></label>
         </div>
         <dl class="result" id="wResult"></dl>
+        <p class="muted" style="font-size:12px;margin:10px 0 0" id="wNote"></p>
       </section>
 
       <section class="panel">
@@ -170,6 +203,7 @@ tbody tr.sel{background:#1d2633}
     <section class="panel">
       <h2 id="tradeHead">Add a trade</h2>
       <form class="form" id="tradeForm" autocomplete="off">
+        <label>Account <select name="account" required></select></label>
         <label>Date <input name="date" type="date" required></label>
         <label>Coin <input name="coin" placeholder="BTC" required list="coinList" style="text-transform:uppercase"></label>
         <label>Buy / sell <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
@@ -187,15 +221,17 @@ tbody tr.sel{background:#1d2633}
     <section class="panel">
       <h2>Trades <span class="spacer"></span>
         <select id="filter" class="small"><option value="">All coins</option></select>
+        <select id="importAcct" class="small" title="Account the imported trades belong to"></select>
         <label class="small" style="font-weight:600;font-size:13px"><span class="sr">Import CSV</span>
           <button type="button" class="small" id="importBtn">Import CSV</button>
-          <input type="file" id="importFile" accept=".csv,text/csv" hidden></label>
+          <input type="file" id="importFile" accept=".csv,text/csv" multiple hidden></label>
         <button class="small" id="exportBtn">Export CSV</button>
       </h2>
       <div class="tablewrap"><table>
-        <thead><tr><th>Date</th><th class="left">Coin</th><th class="left">Side</th><th>Qty</th><th>Price</th><th>Fee</th><th>Total</th><th class="left">Exchange</th><th class="left">Notes</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th class="left">Account</th><th class="left">Coin</th><th class="left">Side</th><th>Qty</th><th>Price</th><th>Fee</th><th>Total</th><th class="left">Exchange</th><th class="left">Notes</th><th></th></tr></thead>
         <tbody id="tradeBody"></tbody>
       </table></div>
+      <button class="small ghost" id="moreTrades" hidden style="margin-top:10px"></button>
       <p class="warn" id="warnings"></p>
     </section>
   </main>
@@ -205,6 +241,7 @@ tbody tr.sel{background:#1d2633}
 <script src="firebase-config.js"></script>
 <script type="module">
 import * as C from './js/calc.js';
+import * as A from './js/accounts.js';
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -221,15 +258,27 @@ const functions = getFunctions(app, window.CRYPTO_FUNCTIONS_REGION || 'australia
 
 // ---------- state ----------
 let trades = [];            // [{id, ...}]
-let pos = {};               // from calc.positions
+let pos = {};               // combined positions for the current view
+let byAcct = {};            // accountId -> positions
+let view = load('view', 'all');
 let live = {};              // COIN -> live price
 let manual = load('manualPrices', {}); // COIN -> override
 let selected = '';
 let mode = 'buy';
 let editingId = null;
+let showAll = false;
 let unsub = null;
 const settings = { currency: load('currency', 'AUD'), feeRate: load('feeRate', 0.5) };
 $('currency').value = settings.currency; $('feeRate').value = settings.feeRate;
+$('view').innerHTML = `<option value="all">All 4 accounts</option>
+  <optgroup label="Groups">${A.VIEWS.filter(v => v.id.startsWith('group:')).map(v => `<option value="${v.id}">${esc(v.label)}</option>`).join('')}</optgroup>
+  <optgroup label="Accounts">${A.ACCOUNTS.map(a => `<option value="acct:${a.id}">${esc(a.entity)}</option>`).join('')}</optgroup>
+  <optgroup label="Ownership">${A.PEOPLE.map(p => `<option value="owner:${p}">${p}'s share</option>`).join('')}</optgroup>
+  <option value="acct:">Unassigned trades</option>`;
+$('view').value = A.viewById(view).id;
+const acctOpts = A.ACCOUNTS.map(a => `<option value="${a.id}">${esc(a.entity)} · ${esc(a.email)}</option>`).join('');
+document.querySelector('[name=account]').innerHTML = '<option value="">Choose account…</option>' + acctOpts;
+$('importAcct').innerHTML = '<option value="">Import into account…</option>' + acctOpts;
 
 function load(k, d) { try { const v = localStorage.getItem('cp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
 function save(k, v) { try { localStorage.setItem('cp_' + k, JSON.stringify(v)); } catch {} }
@@ -240,7 +289,7 @@ const money = (n, dp) => n == null || !isFinite(n) ? '–' : new Intl.NumberForm
 const qty = n => n == null ? '–' : new Intl.NumberFormat('en-AU', { maximumFractionDigits: 8 }).format(n);
 const pct = n => n == null || !isFinite(n) ? '–' : (n > 0 ? '+' : '') + (n * 100).toFixed(1) + '%';
 const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg) { $('toast').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').textContent = '', 3500); }
 const priceOf = coin => manual[coin] > 0 ? manual[coin] : live[coin];
 
@@ -268,7 +317,7 @@ onAuthStateChanged(auth, user => {
 });
 
 // ---------- prices (CoinGecko, free, no key) ----------
-const KNOWN = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', XRP: 'ripple', ADA: 'cardano', DOGE: 'dogecoin', DOT: 'polkadot', LINK: 'chainlink', AVAX: 'avalanche-2', MATIC: 'matic-network', POL: 'polygon-ecosystem-token', LTC: 'litecoin', BNB: 'binancecoin', USDT: 'tether', USDC: 'usd-coin', TRX: 'tron', SHIB: 'shiba-inu', ATOM: 'cosmos', XLM: 'stellar', UNI: 'uniswap', BCH: 'bitcoin-cash', NEAR: 'near', APT: 'aptos', ARB: 'arbitrum', OP: 'optimism', SUI: 'sui', PEPE: 'pepe', HBAR: 'hedera-hashgraph', TON: 'the-open-network', INJ: 'injective-protocol', RNDR: 'render-token', RENDER: 'render-token', FET: 'fetch-ai', ALGO: 'algorand', XMR: 'monero', ETC: 'ethereum-classic', AAVE: 'aave', MKR: 'maker', KAS: 'kaspa', SEI: 'sei-network', TIA: 'celestia', WIF: 'dogwifcoin', BONK: 'bonk', HYPE: 'hyperliquid' };
+const KNOWN = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', XRP: 'ripple', ADA: 'cardano', DOGE: 'dogecoin', DOT: 'polkadot', LINK: 'chainlink', AVAX: 'avalanche-2', MATIC: 'matic-network', POL: 'polygon-ecosystem-token', LTC: 'litecoin', BNB: 'binancecoin', USDT: 'tether', USDC: 'usd-coin', TRX: 'tron', SHIB: 'shiba-inu', ATOM: 'cosmos', XLM: 'stellar', UNI: 'uniswap', BCH: 'bitcoin-cash', NEAR: 'near', APT: 'aptos', ARB: 'arbitrum', OP: 'optimism', SUI: 'sui', PEPE: 'pepe', HBAR: 'hedera-hashgraph', TON: 'the-open-network', INJ: 'injective-protocol', RNDR: 'render-token', RENDER: 'render-token', FET: 'fetch-ai', ALGO: 'algorand', XMR: 'monero', ETC: 'ethereum-classic', AAVE: 'aave', MKR: 'maker', KAS: 'kaspa', SEI: 'sei-network', TIA: 'celestia', WIF: 'dogwifcoin', BONK: 'bonk', HYPE: 'hyperliquid', TAO: 'bittensor', WLFI: 'world-liberty-financial' };
 const idCache = load('coinIds', {});
 async function coinId(sym) {
   if (KNOWN[sym]) return KNOWN[sym];
@@ -304,7 +353,12 @@ $('refresh').onclick = () => fetchPrices(true);
 
 // ---------- compute + render ----------
 function recompute() {
-  pos = C.positions(trades);
+  byAcct = C.positionsByAccount(trades);
+  const v = A.viewById(view);
+  pos = C.combine(byAcct, id => v.weight(A.accountById(id)));
+  $('viewName').textContent = '· ' + v.label;
+  $('wNote').textContent = view === 'all' || view.startsWith('group') || view.startsWith('owner')
+    ? 'What-ifs use the combined position for this view. Pick a single account under View to model a trade in that account.' : '';
   const coins = Object.keys(pos).sort((a, b) => (pos[b].netInvested) - (pos[a].netInvested));
   if (!selected || !pos[selected]) selected = coins.find(c => pos[c].qty > 0) || coins[0] || '';
   $('coinList').innerHTML = coins.map(c => `<option value="${esc(c)}">`).join('');
@@ -333,8 +387,10 @@ function render() {
       <td><input class="price-in" data-price="${esc(c)}" type="number" step="any" placeholder="${px ? '' : 'enter'}" value="${px ?? ''}" title="${manual[c] ? 'Manual price (clear to use live)' : 'Live price'}" ${manual[c] ? 'style="border-color:var(--accent)"' : ''}></td>
       <td class="num">${p.qty && px ? money(u.value, 2) : '–'}</td>
       <td class="num ${cls(p.qty ? u.total : p.realized)}">${p.qty ? (px ? money(u.total, 2) : '–') : money(p.realized, 2)}</td>
+      <td class="num">${p.qty ? money(C.breakEven(p, sf).costBreakEven) : '–'}</td>
       <td class="num"><b>${p.qty ? (be === 0 ? '<span class="up">In profit</span>' : money(be)) : '–'}</b></td>
-      <td class="num ${move == null ? '' : move <= 0 ? 'up' : 'down'}">${p.qty && move != null ? (move <= 0 ? 'Above ✓' : pct(move)) : '–'}</td></tr>`;
+      <td class="num ${move == null ? '' : move <= 0 ? 'up' : 'down'}">${p.qty && move != null ? (move <= 0 ? 'Above ✓' : pct(move)) : '–'}</td>
+      <td class="left">${Object.entries(p.accounts || {}).map(([a, q]) => `<span class="tag" title="${esc(A.accountById(a).entity)}: ${qty(q)}">${esc(A.accountById(a).short)}</span>`).join('')}</td></tr>`;
   }).join('');
   $('posEmpty').hidden = coins.length > 0;
   $('tValue').textContent = priced ? money(value, 2) : money(value, 2) + '*';
@@ -343,8 +399,78 @@ function render() {
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderTrades(); renderWhatIf();
+  renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
 }
+
+function acctTotals(posMap) {
+  const sf = fee(); let net = 0, value = 0, total = 0, real = 0;
+  for (const p of Object.values(posMap)) {
+    const px = priceOf(p.coin), u = C.unrealized(p, px, sf);
+    net += p.netInvested; real += p.realized; value += u.value; total += px > 0 || !p.qty ? u.total : 0;
+  }
+  return { net, value, total, real };
+}
+function renderSummary() {
+  const sf = fee(); $('sumFee').textContent = $('feeRate').value;
+  const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
+  $('sumCards').innerHTML = rows.map(a => {
+    const pm = byAcct[a.id] || {}, t = acctTotals(pm);
+    const held = Object.values(pm).filter(p => p.qty > 0).sort((x, y) => y.netInvested - x.netInvested);
+    const owners = Object.entries(a.owners).map(([p, w]) => `${p} ${Math.round(w * 100)}%`).join(' · ');
+    return `<div class="card ${view === 'acct:' + a.id ? 'sel' : ''}" data-view="acct:${a.id}">
+      <div><h3>${esc(a.entity)}</h3><div class="owners">${esc(a.email)}${owners ? ' · ' + owners : ''}</div></div>
+      <div class="kv">
+        <div><span>Cash in</span><b>${money(t.net, 0)}</b></div>
+        <div><span>Value now</span><b>${money(t.value, 0)}</b></div>
+        <div><span>Overall P/L</span><b class="${cls(t.total)}">${money(t.total, 0)}</b></div>
+      </div>
+      ${held.length ? `<div class="tw"><table><thead><tr><th>Coin</th><th>Holding</th><th>Price</th><th>Cost B/E</th><th>All-cash B/E</th><th>Move</th></tr></thead><tbody>${held.map(p => {
+        const px = priceOf(p.coin), be = C.breakEven(p, sf), mv = C.moveNeeded(px, be.cashBreakEven);
+        return `<tr><td><b>${esc(p.coin)}</b></td><td class="num">${qty(+p.qty.toFixed(p.qty > 100 ? 2 : 6))}</td><td class="num">${px ? money(px, px < 10 ? 4 : 0) : '–'}</td>
+          <td class="num">${money(be.costBreakEven, be.costBreakEven < 10 ? 4 : 0)}</td><td class="num"><b>${be.cashBreakEven === 0 ? 'In profit' : money(be.cashBreakEven, be.cashBreakEven < 10 ? 4 : 0)}</b></td>
+          <td class="num ${mv == null ? '' : mv <= 0 ? 'up' : 'down'}">${mv == null ? '–' : mv <= 0 ? '✓' : pct(mv)}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">No coins held.</p>'}
+      <div class="owners">Realised to date: <b class="${cls(t.real)}">${money(t.real, 0)}</b></div>
+    </div>`;
+  }).join('');
+}
+function renderFY() {
+  const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
+  const fyOf = pm => { const o = {}; for (const p of Object.values(pm)) for (const [k, v] of Object.entries(p.realizedByFY || {})) o[k] = (o[k] || 0) + v; return o; };
+  const per = rows.map(a => ({ a, fy: fyOf(byAcct[a.id] || {}) }));
+  const fys = [...new Set(per.flatMap(r => Object.keys(r.fy)))].sort();
+  if (!fys.length) { $('fyTable').innerHTML = '<tr><td class="muted left">No sells yet.</td></tr>'; return; }
+  const cell = v => `<td class="num ${cls(v)}">${v ? money(v, 0) : '–'}</td>`;
+  const tot = {}, share = { Brad: {}, Rob: {} };
+  for (const { a, fy } of per) for (const f of fys) { tot[f] = (tot[f] || 0) + (fy[f] || 0); for (const p of A.PEOPLE) share[p][f] = (share[p][f] || 0) + (fy[f] || 0) * (a.owners[p] || 0); }
+  $('fyTable').innerHTML = `<thead><tr><th>Account</th>${fys.map(f => `<th>${f}</th>`).join('')}</tr></thead><tbody>`
+    + per.map(({ a, fy }) => `<tr><td>${esc(a.entity)}</td>${fys.map(f => cell(fy[f] || 0)).join('')}</tr>`).join('')
+    + `<tr style="font-weight:700"><td>All 4 accounts</td>${fys.map(f => cell(tot[f])).join('')}</tr>`
+    + A.PEOPLE.map(p => `<tr><td class="muted">${p}'s share</td>${fys.map(f => cell(share[p][f])).join('')}</tr>`).join('') + '</tbody>';
+}
+$('sumCards').addEventListener('click', e => { const c = e.target.closest('[data-view]'); if (c) setView(c.dataset.view); });
+function renderAccounts() {
+  const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
+  const sum = { net: 0, value: 0, total: 0, real: 0, Brad: 0, Rob: 0 };
+  $('acctBody').innerHTML = rows.map(a => {
+    const t = acctTotals(byAcct[a.id] || {});
+    const share = p => (a.owners[p] || 0) * t.total;
+    for (const k of ['net', 'value', 'total', 'real']) sum[k] += t[k];
+    sum.Brad += share('Brad'); sum.Rob += share('Rob');
+    const owners = Object.entries(a.owners).map(([p, w]) => `${p} ${Math.round(w * 100)}%`).join(' / ') || '–';
+    return `<tr class="pick ${view === 'acct:' + a.id ? 'sel' : ''}" data-view="acct:${a.id}">
+      <td><b>${esc(a.entity)}</b><div class="acct">${esc(a.email)}</div></td><td class="left muted">${owners}</td>
+      <td class="num">${money(t.net, 2)}</td><td class="num">${money(t.value, 2)}</td>
+      <td class="num ${cls(t.total)}">${money(t.total, 2)}</td><td class="num ${cls(t.real)}">${money(t.real, 2)}</td>
+      <td class="num ${cls(share('Brad'))}">${a.owners.Brad ? money(share('Brad'), 2) : '–'}</td>
+      <td class="num ${cls(share('Rob'))}">${a.owners.Rob ? money(share('Rob'), 2) : '–'}</td></tr>`;
+  }).join('') + `<tr class="pick ${view === 'all' ? 'sel' : ''}" data-view="all" style="font-weight:700">
+      <td>All 4 accounts</td><td></td><td class="num">${money(sum.net, 2)}</td><td class="num">${money(sum.value, 2)}</td>
+      <td class="num ${cls(sum.total)}">${money(sum.total, 2)}</td><td class="num ${cls(sum.real)}">${money(sum.real, 2)}</td>
+      <td class="num ${cls(sum.Brad)}">${money(sum.Brad, 2)}</td><td class="num ${cls(sum.Rob)}">${money(sum.Rob, 2)}</td></tr>`;
+}
+$('acctBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-view]'); if (tr) setView(tr.dataset.view); });
+$('view').onchange = () => setView($('view').value);
+function setView(v) { view = v; save('view', v); $('view').value = v; $('wPrice').value = ''; recompute(); }
 
 $('posBody').addEventListener('click', e => {
   if (e.target.matches('input')) return;
@@ -360,15 +486,19 @@ $('posBody').addEventListener('change', e => {
 
 function renderTrades() {
   const f = $('filter').value;
-  const list = C.sortTrades(trades).reverse().filter(t => !f || t.coin === f);
-  $('tradeBody').innerHTML = list.map(t => `<tr>
-    <td class="left num">${esc(t.date)}</td><td class="left"><b>${esc(t.coin)}</b></td>
+  const v = A.viewById(view);
+  const list = C.sortTrades(trades).reverse().filter(t => (!f || t.coin === f) && v.weight(A.accountById(t.account || '')) > 0);
+  const shown = showAll ? list : list.slice(0, 50);
+  $('tradeBody').innerHTML = shown.map(t => `<tr>
+    <td class="left num">${esc(t.date)}</td><td class="left"><span class="tag" title="${esc(A.accountById(t.account).entity)}">${esc(A.accountById(t.account).short)}</span></td><td class="left"><b>${esc(t.coin)}</b></td>
     <td class="left"><span class="pill ${t.side}">${t.side === 'sell' ? 'Sell' : 'Buy'}</span></td>
     <td class="num">${qty(t.qty)}</td><td class="num">${money(t.price)}</td><td class="num">${money(t.fee || 0, 2)}</td>
     <td class="num">${money(t.qty * t.price + (t.side === 'sell' ? -1 : 1) * (t.fee || 0), 2)}</td>
     <td class="left">${esc(t.exchange)}</td><td class="left muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(t.notes)}</td>
     <td><div class="row-actions"><button class="small ghost" data-edit="${t.id}">Edit</button><button class="small ghost danger" data-del="${t.id}">Delete</button></div></td></tr>`).join('')
-    || '<tr><td colspan="10" class="muted left">No trades.</td></tr>';
+    || '<tr><td colspan="11" class="muted left">No trades in this view.</td></tr>';
+  $('moreTrades').hidden = list.length <= 50;
+  $('moreTrades').textContent = showAll ? 'Show latest 50' : `Show all ${list.length} trades`;
   $('warnings').innerHTML = Object.values(pos).flatMap(p => p.warnings).map(esc).join('<br>');
 }
 
@@ -428,12 +558,14 @@ $('currency').onchange = () => { settings.currency = $('currency').value; save('
 // ---------- add / edit / delete ----------
 const form = $('tradeForm');
 form.date.value = new Date().toISOString().slice(0, 10);
+if (view.startsWith('acct:')) form.account.value = view.slice(5);
 const showTotal = () => { const q = +form.qty.value, p = +form.price.value, fe = +form.fee.value || 0; $('formTotal').textContent = q && p ? `Total ${form.side.value === 'sell' ? 'received' : 'cost'}: ${money(q * p + (form.side.value === 'sell' ? -fe : fe), 2)}` : ''; };
 form.addEventListener('input', showTotal);
 form.onsubmit = async e => {
   e.preventDefault();
   const coin = form.coin.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const t = { date: form.date.value, coin, side: form.side.value, qty: +form.qty.value, price: +form.price.value, fee: +form.fee.value || 0,
+  if (!form.account.value) return toast('Choose which account this trade is in.');
+  const t = { account: form.account.value, date: form.date.value, coin, side: form.side.value, qty: +form.qty.value, price: +form.price.value, fee: +form.fee.value || 0,
     exchange: form.exchange.value.trim(), notes: form.notes.value.trim(), coinId: pos[coin]?.coinId || await coinId(coin) };
   if (!(t.qty > 0) || !(t.price > 0)) return toast('Quantity and price must be above zero.');
   $('saveBtn').disabled = true;
@@ -445,7 +577,7 @@ form.onsubmit = async e => {
   $('saveBtn').disabled = false;
 };
 function resetForm() {
-  editingId = null; const d = form.date.value; form.reset(); form.date.value = d; form.fee.value = 0;
+  editingId = null; const d = form.date.value, ac = form.account.value; form.reset(); form.date.value = d; form.account.value = ac; form.fee.value = 0;
   $('tradeHead').textContent = 'Add a trade'; $('saveBtn').textContent = 'Add trade'; $('cancelEdit').hidden = true; showTotal();
 }
 $('cancelEdit').onclick = resetForm;
@@ -453,7 +585,7 @@ $('tradeBody').addEventListener('click', async e => {
   const ed = e.target.dataset.edit, del = e.target.dataset.del;
   if (ed) {
     const t = trades.find(x => x.id === ed); editingId = ed;
-    for (const k of ['date', 'coin', 'side', 'qty', 'price', 'fee', 'exchange', 'notes']) form[k].value = t[k] ?? '';
+    for (const k of ['account', 'date', 'coin', 'side', 'qty', 'price', 'fee', 'exchange', 'notes']) form[k].value = t[k] ?? '';
     $('tradeHead').textContent = 'Edit trade'; $('saveBtn').textContent = 'Save changes'; $('cancelEdit').hidden = false;
     form.scrollIntoView({ behavior: 'smooth', block: 'center' }); showTotal();
   }
@@ -463,27 +595,34 @@ $('tradeBody').addEventListener('click', async e => {
   }
 });
 $('filter').onchange = renderTrades;
+$('moreTrades').onclick = () => { showAll = !showAll; renderTrades(); };
 
 // ---------- CSV ----------
 $('importBtn').onclick = () => $('importFile').click();
 $('importFile').onchange = async () => {
-  const file = $('importFile').files[0]; if (!file) return;
-  const { trades: rows, skipped } = C.rowsToTrades(C.parseCSV(await file.text()));
-  $('importFile').value = '';
-  if (!rows.length) return toast('No trades found. Columns needed: date, coin, side (buy/sell), qty, price (fee optional).');
-  // skip exact duplicates of trades already saved
-  const key = t => [t.date, t.coin, t.side, +t.qty, +t.price].join('|');
-  const have = new Set(trades.map(key));
-  const fresh = rows.filter(t => !have.has(key(t)));
-  const dupes = rows.length - fresh.length;
-  if (!fresh.length) return toast(`All ${dupes} trades in that file are already here.`);
+  const files = [...$('importFile').files]; $('importFile').value = '';
+  // Duplicate check against trades already saved, counting repeats: a file can hold genuinely identical trades.
+  const key = t => [t.account || '', t.ts || t.date, t.coin, t.side, (+t.qty).toFixed(8), (+t.price).toFixed(4)].join('|');
+  const have = {}; for (const t of trades) { const k = key(t); have[k] = (have[k] || 0) + 1; }
+  const report = [];
+  let toAdd = [];
+  for (const file of files) {
+    const acct = A.accountFromFileName(file.name)?.id || $('importAcct').value;
+    if (!acct) { report.push(`${file.name}: couldn't tell which account it's for. Pick one in the dropdown and import it again.`); continue; }
+    const { trades: rows, skipped } = C.rowsToTrades(C.parseCSV(await file.text()));
+    for (const t of rows) if (!A.ACCOUNTS.some(a => a.id === t.account)) t.account = acct;
+    const fresh = rows.filter(t => { const k = key(t); if (have[k] > 0) { have[k]--; return false; } return true; });
+    toAdd.push(...fresh.map(t => ({ ...t, source: file.name })));
+    report.push(`${A.accountById(acct).entity}: ${fresh.length} new` + (rows.length - fresh.length ? `, ${rows.length - fresh.length} already here` : '') + (skipped.length ? `, ${skipped.length} unreadable` : ''));
+  }
   try {
-    for (let i = 0; i < fresh.length; i += 400) {
+    for (let i = 0; i < toAdd.length; i += 400) {
       const b = writeBatch(db);
-      for (const t of fresh.slice(i, i + 400)) b.set(doc(collection(db, 'trades')), { ...t, coinId: KNOWN[t.coin] || idCache[t.coin] || '', createdAt: Date.now() + i, by: auth.currentUser.email, source: file.name });
+      toAdd.slice(i, i + 400).forEach((t, j) => b.set(doc(collection(db, 'trades')), { ...t, coinId: KNOWN[t.coin] || idCache[t.coin] || '', createdAt: Date.now() + i + j, by: auth.currentUser.email }));
       await b.commit();
     }
-    toast(`Imported ${fresh.length} trades` + (dupes ? `, skipped ${dupes} already here` : '') + (skipped.length ? `, ${skipped.length} rows unreadable` : ''));
+    $('warnings').innerHTML = '<b>Import:</b><br>' + report.map(esc).join('<br>');
+    toast(`Imported ${toAdd.length} trades from ${files.length} file${files.length > 1 ? 's' : ''}`);
   } catch (err) { toast('Import failed: ' + err.message); }
 };
 $('exportBtn').onclick = () => {
@@ -508,7 +647,10 @@ async function ask() {
   try {
     const res = await httpsCallable(functions, 'ask', { timeout: 120000 })({
       question: q, currency: settings.currency, sellFeePct: Number($('feeRate').value) || 0, today: new Date().toISOString().slice(0, 10),
-      positions: summary, trades: C.sortTrades(trades).slice(-500).map(({ date, coin, side, qty, price, fee, exchange, notes }) => ({ date, coin, side, qty, price, fee, exchange, notes })),
+      view: A.viewById(view).label,
+      accounts: A.ACCOUNTS.map(a => ({ id: a.id, entity: a.entity, email: a.email, owners: a.owners, totals: acctTotals(byAcct[a.id] || {}),
+        positions: Object.values(byAcct[a.id] || {}).map(p => ({ coin: p.coin, holding: p.qty, avgCost: p.avgCost, netInvested: p.netInvested, realized: p.realized, cashBreakEven: C.breakEven(p, sf).cashBreakEven })) })),
+      positions: summary, trades: C.sortTrades(trades).slice(-500).map(({ account, date, coin, side, qty, price, fee, exchange, notes }) => ({ account, date, coin, side, qty, price, fee, exchange, notes })),
     });
     $('askA').textContent = res.data.answer; $('askStatus').textContent = '';
   } catch (e) {

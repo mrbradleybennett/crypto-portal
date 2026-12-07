@@ -23,6 +23,8 @@ How the numbers work:
 - realized = profit/loss already locked in by sells. overallPL = value now (after sell fee) minus netInvested.
 - If priceNow is null there is no live price for that coin; say so rather than guessing.
 
+Accounts: trades belong to four exchange accounts held by different entities. "accounts" gives each one's entity, owners and per-coin positions; each account keeps its own average cost. EPiC Consulting Services Pty Ltd and EPiC IP Unit Trust are owned 50/50 by Brad and Rob. Brad Bennett Family Super Fund and Bennett EPiC Family Trust are 100% Brad. Unless the question names an account, entity or person, analyse across all four accounts, and break the answer down by account where that helps. For "Brad's share" or "Rob's share", weight each account by the owner's percentage. "positions" is the combined view the user currently has selected ("view").
+
 When asked "what if we buy/sell", work it through with these definitions and show the key numbers (new holding, new break-even, % move needed from the current price). Show your arithmetic briefly when it helps.
 
 Be concise and concrete, use the user's currency, and format money sensibly. Use short plain-text lines or simple "- " bullets; no tables or headings. Australian financial year runs 1 July to 30 June.
@@ -35,11 +37,11 @@ export const ask = onCall(
     if (!email || !req.auth.token.email_verified || !ALLOWED.includes(email)) {
       throw new HttpsError('permission-denied', 'This account is not allowed to use the portal.');
     }
-    const { question, currency = 'AUD', sellFeePct = 0, today, positions = [], trades = [] } = req.data || {};
+    const { question, currency = 'AUD', sellFeePct = 0, today, view = '', accounts = [], positions = [], trades = [] } = req.data || {};
     if (typeof question !== 'string' || !question.trim() || question.length > 2000) {
       throw new HttpsError('invalid-argument', 'Ask a question (under 2000 characters).');
     }
-    const data = JSON.stringify({ today, currency, sellFeePct, positions, trades: trades.slice(-500) });
+    const data = JSON.stringify({ today, currency, sellFeePct, view, accounts, positions, trades: trades.slice(-500) });
     if (data.length > 400_000) throw new HttpsError('invalid-argument', 'Too much trade data to send in one question.');
 
     const r = await fetch('https://api.anthropic.com/v1/messages', {

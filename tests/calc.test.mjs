@@ -57,3 +57,18 @@ assert.equal(trades[0].price, 100000); assert.equal(trades[0].notes, 'dip, bough
 assert.equal(rowsToTrades(parseCSV(toCSV(trades))).trades.length, 2);
 
 console.log('All calc tests passed');
+
+// Per-account positions combine, and owner shares scale
+import { positionsByAccount, combine } from '../js/calc.js';
+const multi = [
+  { date: '2026-01-01', account: 'a', coin: 'BTC', side: 'buy', qty: 1, price: 100 },
+  { date: '2026-01-02', account: 'b', coin: 'BTC', side: 'buy', qty: 1, price: 50 },
+  { date: '2026-01-03', account: 'a', coin: 'BTC', side: 'sell', qty: 1, price: 80 }, // a realises -20
+];
+const by = positionsByAccount(multi);
+const all = combine(by).BTC;
+near(all.qty, 1, 'combined qty'); near(all.realized, -20, 'combined realized'); near(all.netInvested, 70, 'combined net');
+near(breakEven(all).cashBreakEven, 70, 'combined BE');
+const half = combine(by, a => a === 'b' ? 0.5 : 0).BTC;
+near(half.qty, 0.5, 'half share qty'); near(breakEven(half).cashBreakEven, 50, 'share BE unchanged');
+console.log('Account tests passed');
