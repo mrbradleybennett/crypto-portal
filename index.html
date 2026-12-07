@@ -44,6 +44,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .viewbar button.all{font-weight:700}
 .viewbar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111}
 .viewbar .sep{width:1px;background:var(--line);margin:4px 4px}
+#bmChips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111}
 .ticker-wrap{padding:14px 18px}
 .ticker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tick{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
@@ -168,7 +169,7 @@ tbody tr.sel{background:#1d2633}
         <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
         <label>Price <input id="bmPrice" type="number" step="any" min="0" placeholder="today's price"></label>
       </div>
-      <div class="chips" id="bmChips"><button data-amt="10000">$10k</button><button data-amt="25000">$25k</button><button data-amt="50000">$50k</button><button data-amt="100000">$100k</button><button data-amt="250000">$250k</button></div>
+      <div class="chips" id="bmChips"><button data-amt="0">$0</button><button data-amt="10000">$10k</button><button data-amt="25000">$25k</button><button data-amt="50000">$50k</button><button data-amt="100000">$100k</button><button data-amt="250000">$250k</button></div>
       <div class="tablewrap" style="margin-top:12px"><table id="bmTable"></table></div>
       <h2 style="margin-top:18px;font-size:14px">Different amounts, same account <span class="muted" style="font-weight:400" id="bmSensName"></span></h2>
       <div class="tablewrap"><table id="bmSens"></table></div>
@@ -529,7 +530,8 @@ $('personCards').addEventListener('click', e => { const c = e.target.closest('[d
 const bmAcctOpts = A.ACCOUNTS.map(a => `<option value="${a.id}">${esc(a.entity)}</option>`).join('');
 $('bmAcct').innerHTML = bmAcctOpts; $('bmAcct').value = load('bmAcct', 'epic-ip');
 function simulate(acct, coin, spend, price, feePct) {
-  const f = feePct / 100, q = spend / (price * (1 + f));
+  const f = feePct / 100, q = spend > 0 ? spend / (price * (1 + f)) : 0;
+  if (!q) return { qty: 0, byAcct };
   const extra = { account: acct, coin, side: 'buy', qty: q, price, fee: spend - q * price, date: '9999-12-31', coinId: '' };
   return { qty: q, byAcct: C.positionsByAccount([...trades, extra]) };
 }
@@ -542,7 +544,7 @@ function renderBuyMore() {
   const spend = Number($('bmSpend').value) || 0, feePct = Number($('bmFee').value) || 0, sf = fee();
   $('bmPrice').placeholder = live_ ? String(live_) : 'enter price';
   $('bmPriceNote').textContent = price ? `${coin} at ${money(price, price < 10 ? 4 : 0)}${$('bmPrice').value ? ' (your price)' : ' (live)'}` : 'No live price: type one in';
-  if (!(price > 0) || !(spend > 0)) { $('bmTable').innerHTML = '<tr><td class="muted left">Enter an amount and price.</td></tr>'; $('bmSens').innerHTML = ''; return; }
+  if (!(price > 0)) { $('bmTable').innerHTML = '<tr><td class="muted left">Enter a price.</td></tr>'; $('bmSens').innerHTML = ''; return; }
   const sim = simulate(acct, coin, spend, price, feePct);
   const scopes = [
     { label: a.entity, w: id => id === acct ? 1 : 0 },
@@ -557,10 +559,11 @@ function renderBuyMore() {
       const b0 = before ? C.breakEven(before, sf).cashBreakEven : null, b1 = after ? C.breakEven(after, sf).cashBreakEven : null;
       return `<tr><td>${esc(sc.label)}</td><td class="num">${qty(+(before?.qty || 0).toFixed(6))}</td><td class="num">${qty(+(after?.qty || 0).toFixed(6))}</td>
         <td class="num">${beCell(b0)}</td><td class="num"><b>${beCell(b1)}</b></td>
-        <td class="num ${b0 && b1 ? cls(b0 - b1) : ''}">${b0 && b1 ? (b1 < b0 ? '▼ ' : '▲ ') + money(Math.abs(b1 - b0), 0) + ' (' + pct(b1 / b0 - 1) + ')' : '–'}</td>
+        <td class="num ${b0 && b1 ? cls(b0 - b1) : ''}">${b0 && b1 && Math.abs(b1 - b0) >= 0.5 ? (b1 < b0 ? '▼ ' : '▲ ') + money(Math.abs(b1 - b0), 0) + ' (' + pct(b1 / b0 - 1) + ')' : '–'}</td>
         ${mvCell(b0)}${mvCell(b1)}</tr>`;
-    }).join('') + `</tbody><caption style="caption-side:bottom;text-align:left;padding-top:8px" class="muted">Buys ${qty(+sim.qty.toFixed(8))} ${esc(coin)} for ${money(spend, 2)} incl. ${feePct}% fee.</caption>`;
+    }).join('') + `</tbody><caption style="caption-side:bottom;text-align:left;padding-top:8px" class="muted">${sim.qty ? `Buys ${qty(+sim.qty.toFixed(8))} ${esc(coin)} for ${money(spend, 2)} incl. ${feePct}% fee.` : 'No buy: showing where each position stands today.'}</caption>`;
   $('bmSensName').textContent = '· ' + a.entity;
+  markChip();
   const now = byAcct[acct]?.[coin], b0 = now ? C.breakEven(now, sf).cashBreakEven : null;
   const amts = [10000, 25000, 50000, 100000, 250000, 500000];
   $('bmSens').innerHTML = `<thead><tr><th>Spend</th><th>${esc(coin)} bought</th><th>All-cash B/E after</th><th>Change vs now (${beCell(b0)})</th><th>Rise needed after</th></tr></thead><tbody>`
@@ -571,6 +574,7 @@ function renderBuyMore() {
     }).join('') + '</tbody>';
 }
 ['bmCoin', 'bmAcct', 'bmSpend', 'bmFee', 'bmPrice'].forEach(id => $(id).addEventListener('input', () => { save('bmAcct', $('bmAcct').value); renderBuyMore(); }));
+function markChip() { document.querySelectorAll('#bmChips button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.amt) === (Number($('bmSpend').value) || 0)))); }
 $('bmChips').onclick = e => { const b = e.target.closest('button[data-amt]'); if (b) { $('bmSpend').value = b.dataset.amt; renderBuyMore(); } };
 function renderFY() {
   const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
