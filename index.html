@@ -38,6 +38,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .card h3{margin:0;font-size:15px} .card .owners{font-size:12px;color:var(--muted)}
 .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 #strategyCards .kv{grid-template-columns:repeat(3,1fr)}
+.kv em{font-style:normal;font-size:12px;color:var(--muted)}
+.kv.impact b{font-size:20px}
 @media (max-width:520px){.kv{grid-template-columns:repeat(2,1fr)}}
 .kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
 .card table{font-size:13px} .card th,.card td{padding:5px 6px}
@@ -656,8 +658,9 @@ function renderStrategy() {
   const P = v => (v * 100).toFixed(1) + '%';
   $('strategyCards').innerHTML = groups.map(g => {
     const accts = A.ACCOUNTS.filter(a => a.group === g.id);
-    const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}); return { a, coins: t.value, net: t.net, cash: Number(strat.cash?.[a.id]) || 0 }; });
-    const coins = rows.reduce((x, r) => x + r.coins, 0), cash = rows.reduce((x, r) => x + r.cash, 0), net = rows.reduce((x, r) => x + r.net, 0);
+    const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
+    const sum = k => rows.reduce((x, r) => x + r[k], 0);
+    const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
     const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
     const share = v => total > 0 ? v / total : 0;
     const head = budget - inCrypto, headCommitted = budget - net;
@@ -670,6 +673,11 @@ function renderStrategy() {
         <div><span>${g.totalLabel}</span><b>${money(total, 0)}</b></div>
         <div><span>Agreed ${g.pct}%</span><b>${money(budget, 0)}</b></div>
         <div><span>In crypto accounts</span><b>${money(inCrypto, 0)}</b></div>
+      </div>
+      <div class="kv impact">
+        <div><span>P/L impact on ${g.totalLabel.toLowerCase()}</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(pl)) : '–'}</b><em>${money(pl, 0)} overall P/L</em></div>
+        <div><span>After tax (${taxPct()}%)</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(afterTax(pl))) : '–'}</b><em>${money(afterTax(pl), 0)}</em></div>
+        <div><span>Realised so far</span><b class="${cls(real)}">${total > 0 ? (real > 0 ? '+' : '') + P(share(real)) : '–'}</b><em>${money(real, 0)} locked in by sells</em></div>
       </div>
       <div class="stack" title="Share of ${g.totalLabel.toLowerCase()}">
         <div class="s-coins" style="width:${Math.min(100, share(coins) * 100)}%"></div>
@@ -685,11 +693,12 @@ function renderStrategy() {
       </div>
       <div class="verdict">${verdict}</div>
       <div class="tablewrap"><table>
-        <thead><tr><th>Account</th><th>Crypto value</th><th>AUD cash in CoinSpot</th><th>Total</th><th>% of ${g.totalLabel.toLowerCase()}</th></tr></thead>
+        <thead><tr><th>Account</th><th>Crypto value</th><th>AUD cash in CoinSpot</th><th>Total</th><th>% of ${g.totalLabel.toLowerCase()}</th><th>Overall P/L</th><th>P/L % of ${g.totalLabel.toLowerCase()}</th></tr></thead>
         <tbody>${rows.map(r => `<tr><td>${esc(r.a.entity)}</td><td class="num">${money(r.coins, 0)}</td>
           <td><input class="cash-in" type="number" step="any" min="0" data-cash="${r.a.id}" value="${r.cash || ''}" placeholder="0"></td>
-          <td class="num">${money(r.coins + r.cash, 0)}</td><td class="num">${P(share(r.coins + r.cash))}</td></tr>`).join('')}
-          <tr style="font-weight:700"><td>${g.name} total</td><td class="num">${money(coins, 0)}</td><td class="num">${money(cash, 0)}</td><td class="num">${money(inCrypto, 0)}</td><td class="num">${P(share(inCrypto))}</td></tr></tbody>
+          <td class="num">${money(r.coins + r.cash, 0)}</td><td class="num">${P(share(r.coins + r.cash))}</td>
+          <td class="num ${cls(r.pl)}">${money(r.pl, 0)}</td><td class="num ${cls(r.pl)}">${P(share(r.pl))}</td></tr>`).join('')}
+          <tr style="font-weight:700"><td>${g.name} total</td><td class="num">${money(coins, 0)}</td><td class="num">${money(cash, 0)}</td><td class="num">${money(inCrypto, 0)}</td><td class="num">${P(share(inCrypto))}</td><td class="num ${cls(pl)}">${money(pl, 0)}</td><td class="num ${cls(pl)}">${P(share(pl))}</td></tr></tbody>
       </table></div>
       <p class="muted" style="font-size:13px;margin:0">By money committed: ${money(net, 0)} has gone into crypto (bought minus sold) against the ${money(budget, 0)} agreed. ${headCommitted >= 0 ? `<span class="up">${money(headCommitted, 0)} left</span>` : `<span class="down">${money(-headCommitted, 0)} over</span>`}.</p>
     </section>`;
