@@ -707,11 +707,11 @@ function renderStrategy() {
           <tr><td>Agreed ${g.pct}% of ${g.totalLabel.toLowerCase()}</td><td class="num">${money(budget, 0)}</td></tr>
           <tr><td>less crypto held at today's prices</td><td class="num">−${money(coins, 0)}</td></tr>
           <tr><td>${pl < 0 ? 'less loss to date' : 'plus profit to date'} (overall P/L)</td><td class="num ${cls(pl)}">${pl < 0 ? '−' + money(-pl, 0) : '+' + money(pl, 0)}</td></tr>
-          <tr style="font-weight:700"><td>Can buy</td><td class="num ${canBuy > 0 ? 'up' : 'down'}" style="font-size:18px">${canBuy > 0 ? money(canBuy, 0) : '$0'}</td></tr>
+          <tr style="font-weight:700"><td>${canBuy >= 0 ? 'Can buy' : 'Can buy (over the agreed amount)'}</td><td class="num ${canBuy >= 0 ? 'up' : 'down'}" style="font-size:18px">${canBuy >= 0 ? money(canBuy, 0) : '−' + money(-canBuy, 0)}</td></tr>
         </tbody></table>
         ${canBuy > 0
           ? `<span class="muted">${cash >= canBuy ? `The ${money(cash, 0)} AUD cash already in CoinSpot covers it, leaving ${money(cash - canBuy, 0)} cash outside the strategy.` : cash > 0 ? `Use the ${money(cash, 0)} AUD cash already in CoinSpot, plus deposit ${money(canBuy - cash, 0)} more.` : `There's no AUD cash in CoinSpot, so this would be a new deposit.`}</span>`
-          : `<span class="muted">The losses to date have used up the agreed amount: it's ${money(-canBuy, 0)} over.${cash > 0 ? ` The ${money(cash, 0)} AUD cash in CoinSpot sits outside the strategy.` : ''}</span>`}
+          : `<span class="muted">The losses to date have used more than the agreed amount, so nothing more to buy under the strategy.${cash > 0 ? ` The ${money(cash, 0)} AUD cash in CoinSpot sits outside the strategy.` : ''}</span>`}
         <div class="muted" style="font-size:12px;margin-top:6px">Same as agreed amount minus money committed (bought minus sold, ${money(net, 0)}). AUD cash in CoinSpot isn't counted as spent.</div>`}
       </div>
     </section>`;
