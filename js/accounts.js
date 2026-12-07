@@ -16,8 +16,8 @@ export const accountById = id => ACCOUNTS.find(a => a.id === id) || UNASSIGNED;
 // Views: value -> {label, weight(account) -> 0..1}
 export const VIEWS = [
   { id: 'all', label: 'All 4 accounts', weight: () => 1 },
-  { id: 'group:epic', label: 'EPiC (both accounts)', weight: a => a.group === 'epic' ? 1 : 0 },
-  { id: 'group:bennett', label: 'Bennett (both accounts)', weight: a => a.group === 'bennett' ? 1 : 0 },
+  { id: 'group:epic', label: 'EPiC only', weight: a => a.group === 'epic' ? 1 : 0 },
+  { id: 'group:bennett', label: 'Bennett only', weight: a => a.group === 'bennett' ? 1 : 0 },
   ...ACCOUNTS.map(a => ({ id: 'acct:' + a.id, label: a.entity, weight: x => x.id === a.id ? 1 : 0 })),
   ...PEOPLE.map(p => ({ id: 'owner:' + p, label: `${p}'s position`, weight: a => a.owners[p] || 0 })),
   { id: 'acct:', label: 'Unassigned trades', weight: x => x.id === '' ? 1 : 0 },
@@ -30,3 +30,11 @@ export function accountFromFileName(name) {
   const n = squash(name);
   return ACCOUNTS.find(a => n.includes(squash(a.entity))) || null;
 }
+
+// Who can sign in, which account groups they can see, and whether they can change data.
+// Keep in step with firestore.rules (the rules are what actually enforce this).
+export const USERS = {
+  'mr.bradley.bennett@gmail.com': { name: 'Brad', groups: ['epic', 'bennett'], canEdit: true },
+  'rob@epicagile.com.au': { name: 'Rob', groups: ['epic'], canEdit: false },
+};
+export const userAccess = email => USERS[String(email || '').toLowerCase()] || { name: '', groups: [], canEdit: false };

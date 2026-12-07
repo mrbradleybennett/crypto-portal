@@ -1,16 +1,23 @@
 rules_version = '2';
 
 // Crypto Portal security rules.
-// Only the Google accounts listed in allowed() can see or change trades.
-// To let someone else in (e.g. a partner), add their Google email here AND in
-// functions/index.js, then run: firebase deploy --only firestore:rules,functions
+// Brad: sees and edits everything.
+// Rob: read-only, and only the two EPiC accounts and EPiC settings.
+// Keep in step with USERS in js/accounts.js and ALLOWED in functions/index.js.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function allowed() {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in ['mr.bradley.bennett@gmail.com'];
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isBrad() {
+      return signedIn() && request.auth.token.email in ['mr.bradley.bennett@gmail.com'];
+    }
+    function isRob() {
+      return signedIn() && request.auth.token.email in ['rob@epicagile.com.au'];
+    }
+    function epicAccount(a) {
+      return a in ['epic-consulting', 'epic-ip'];
     }
 
     function validTrade(d) {
@@ -25,13 +32,15 @@ service cloud.firestore {
     }
 
     match /trades/{id} {
-      allow read, delete: if allowed();
-      allow create, update: if allowed() && validTrade(request.resource.data);
+      allow read: if isBrad() || (isRob() && epicAccount(resource.data.get('account', '')));
+      allow create, update: if isBrad() && validTrade(request.resource.data);
+      allow delete: if isBrad();
     }
 
-    // Shared settings for the Strategy tab (bank/equity totals, agreed %, AUD cash per account).
+    // Strategy settings: settings/epic, settings/bennett, settings/general (tax rate).
     match /settings/{id} {
-      allow read, write: if allowed();
+      allow read: if isBrad() || (isRob() && id in ['epic', 'general']);
+      allow write: if isBrad();
     }
 
     // Anything else is closed.

@@ -62,6 +62,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .cash-in{width:130px;text-align:right;font-family:var(--mono);padding:4px 8px;min-height:30px}
 .verdict{padding:10px 12px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+body.readonly .edit-only,body.readonly #emptyState,body.readonly .row-actions,body.readonly #importBtn,body.readonly #importAcct{display:none!important}
 .ticker-wrap{padding:14px 18px}
 .ticker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tick{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
@@ -155,15 +156,15 @@ tbody tr.sel{background:#1d2633}
 
   <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
     <nav class="tabbar" role="tablist" aria-label="Sections">
-      <button role="tab" data-tab="portfolio" aria-selected="true">Portfolio</button>
-      <button role="tab" data-tab="strategy" aria-selected="false">Strategy</button>
+      <button role="tab" data-tab="strategy" aria-selected="true">Strategy</button>
+      <button role="tab" data-tab="portfolio" aria-selected="false">Portfolio</button>
     </nav>
+    <nav class="viewbar" id="viewbar" aria-label="Choose view"></nav>
     <section class="panel ticker-wrap">
       <div class="ticker" id="ticker"></div>
       <div class="muted" style="font-size:12px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><span id="tickerStamp">Loading prices…</span><span>· refreshes every 60 seconds · gold = coins you hold</span></div>
     </section>
     <div id="tabPortfolio" class="tabpane">
-    <nav class="viewbar" id="viewbar" aria-label="Choose view"></nav>
     <section class="panel" id="emptyState" hidden style="border-color:var(--accent)">
       <h2>Import your trades</h2>
       <p class="muted" style="margin:0 0 12px">Click below and select all four CoinSpot order-history files at once (hold Cmd or Ctrl to pick several). Each file's account is worked out from its name.</p>
@@ -179,7 +180,7 @@ tbody tr.sel{background:#1d2633}
     </div>
 
     <section class="panel">
-      <h2>Brad's and Rob's positions <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px">EPiC accounts split 50/50 · Bennett accounts 100% Brad</span></h2>
+      <h2>Positions by person <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="personNote">EPiC accounts split 50/50 · Bennett accounts 100% Brad</span></h2>
       <div class="cards" id="personCards"></div>
     </section>
 
@@ -267,7 +268,7 @@ tbody tr.sel{background:#1d2633}
       </section>
     </div>
 
-    <section class="panel">
+    <section class="panel edit-only">
       <h2 id="tradeHead">Add a trade</h2>
       <form class="form" id="tradeForm" autocomplete="off">
         <label>Account <select name="account" required></select></label>
@@ -307,10 +308,10 @@ tbody tr.sel{background:#1d2633}
       <section class="panel">
         <h2>Strategy settings <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="stSaved"></span></h2>
         <div class="form">
-          <label>EPiC bank (AUD) <input id="stEpicTotal" type="number" step="any" min="0"></label>
-          <label>EPiC agreed % <input id="stEpicPct" type="number" step="0.1" min="0" max="100"></label>
-          <label>Bennett equity (AUD) <input id="stBenTotal" type="number" step="any" min="0"></label>
-          <label>Bennett agreed % <input id="stBenPct" type="number" step="0.1" min="0" max="100"></label>
+          <label class="st-epic">EPiC bank (AUD) <input id="stEpicTotal" type="number" step="any" min="0"></label>
+          <label class="st-epic">EPiC agreed % <input id="stEpicPct" type="number" step="0.1" min="0" max="100"></label>
+          <label class="st-ben">Bennett equity (AUD) <input id="stBenTotal" type="number" step="any" min="0"></label>
+          <label class="st-ben">Bennett agreed % <input id="stBenPct" type="number" step="0.1" min="0" max="100"></label>
           <label>Tax rate for after-tax P/L % <input id="stTax" type="number" step="0.1" min="0" max="100"></label>
         </div>
         <p class="muted" style="font-size:12px;margin:10px 0 0">The bank and equity totals are treated as including what's in the crypto accounts. Enter the AUD cash sitting in each CoinSpot account below: CoinSpot's order history doesn't include deposits or withdrawals, so the portal can't work it out.</p>
@@ -327,7 +328,7 @@ import * as C from './js/calc.js';
 import * as A from './js/accounts.js';
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,onSnapshot,addDoc,updateDoc,deleteDoc,doc,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,query,where,onSnapshot,addDoc,updateDoc,deleteDoc,doc,setDoc,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
 const $ = id => document.getElementById(id);
@@ -351,17 +352,47 @@ let mode = 'buy';
 let editingId = null;
 let showAll = false;
 let unsub = null;
+let access = { name: '', groups: ['epic', 'bennett'], canEdit: true };
+const visibleAccts = () => A.ACCOUNTS.filter(a => access.groups.includes(a.group));
+// Accounts the current view is about: picking EPiC (or an EPiC account) shows only EPiC everywhere, same for Bennett.
+function scopeAccts() {
+  const vis = visibleAccts();
+  if (view.startsWith('group:')) return vis.filter(a => a.group === view.slice(6));
+  if (view.startsWith('acct:') && view.length > 5) { const g = A.accountById(view.slice(5)).group; return vis.filter(a => a.group === g); }
+  if (view.startsWith('owner:')) return vis.filter(a => a.owners[view.slice(6)]);
+  return vis;
+}
+const scopeIds = () => new Set(scopeAccts().map(a => a.id));
+const scopeGroups = () => [...new Set(scopeAccts().map(a => a.group))];
+function scopeLabel() {
+  const g = scopeGroups();
+  return g.length === 1 ? (g[0] === 'epic' ? 'EPiC total' : 'Bennett total') : `All ${scopeAccts().length} accounts`;
+}
+const nice = a => a.short === 'Super' ? 'Super Fund' : a.short === 'Fam Trust' ? 'Family Trust' : a.short;
+function scopePickers() {
+  const opts = scopeAccts().map(a => `<option value="${a.id}">${esc(a.entity)} · ${esc(a.email)}</option>`).join('');
+  const f = document.querySelector('[name=account]'), keep = f.value, keepI = $('importAcct').value;
+  f.innerHTML = '<option value="">Choose account…</option>' + opts; f.value = keep;
+  $('importAcct').innerHTML = '<option value="">Import into account…</option>' + opts; $('importAcct').value = keepI;
+  const g = scopeGroups();
+  $('personNote').textContent = g.length > 1 ? 'EPiC accounts split 50/50 · Bennett accounts 100% Brad' : g[0] === 'epic' ? 'EPiC accounts split 50/50' : 'Bennett accounts 100% Brad';
+}
+function buildPickers() {
+  const vis = visibleAccts(), groups = [...new Set(vis.map(a => a.group))];
+  $('view').innerHTML = `<option value="all">${groups.length > 1 ? 'All accounts' : 'All EPiC accounts'}</option>
+    ${groups.length > 1 ? `<optgroup label="Groups">${groups.map(g => `<option value="group:${g}">${g === 'epic' ? 'EPiC only' : 'Bennett only'}</option>`).join('')}</optgroup>` : ''}
+    <optgroup label="Accounts">${vis.map(a => `<option value="acct:${a.id}">${esc(a.entity)}</option>`).join('')}</optgroup>
+    <optgroup label="Ownership">${A.PEOPLE.filter(p => vis.some(a => a.owners[p])).map(p => `<option value="owner:${p}">${p}'s position</option>`).join('')}</optgroup>
+    ${access.canEdit ? '<option value="acct:">Unassigned trades</option>' : ''}`;
+  if (![...$('view').options].some(o => o.value === view)) view = 'all';
+  $('view').value = view;
+  scopePickers();
+  document.body.classList.toggle('readonly', !access.canEdit);
+  document.querySelectorAll('#tabStrategy input').forEach(i => i.disabled = !access.canEdit);
+}
 const settings = { currency: load('currency', 'AUD'), feeRate: load('feeRate', 0.5) };
 $('currency').value = settings.currency; $('feeRate').value = settings.feeRate;
-$('view').innerHTML = `<option value="all">All 4 accounts</option>
-  <optgroup label="Groups">${A.VIEWS.filter(v => v.id.startsWith('group:')).map(v => `<option value="${v.id}">${esc(v.label)}</option>`).join('')}</optgroup>
-  <optgroup label="Accounts">${A.ACCOUNTS.map(a => `<option value="acct:${a.id}">${esc(a.entity)}</option>`).join('')}</optgroup>
-  <optgroup label="Ownership">${A.PEOPLE.map(p => `<option value="owner:${p}">${p}'s share</option>`).join('')}</optgroup>
-  <option value="acct:">Unassigned trades</option>`;
-$('view').value = A.viewById(view).id;
-const acctOpts = A.ACCOUNTS.map(a => `<option value="${a.id}">${esc(a.entity)} · ${esc(a.email)}</option>`).join('');
-document.querySelector('[name=account]').innerHTML = '<option value="">Choose account…</option>' + acctOpts;
-$('importAcct').innerHTML = '<option value="">Import into account…</option>' + acctOpts;
+
 
 function load(k, d) { try { const v = localStorage.getItem('cp_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }
 function save(k, v) { try { localStorage.setItem('cp_' + k, JSON.stringify(v)); } catch {} }
@@ -389,14 +420,18 @@ onAuthStateChanged(auth, user => {
   $('signin').hidden = !!user; $('app').hidden = !user; $('settings').hidden = !user;
   if (!user) { trades = []; return; }
   $('who').textContent = user.email;
+  access = A.userAccess(user.email);
+  buildPickers();
   watchStrategy();
-  unsub = onSnapshot(collection(db, 'trades'), snap => {
+  const ids = visibleAccts().map(a => a.id);
+  const q = access.groups.length === 2 ? collection(db, 'trades') : query(collection(db, 'trades'), where('account', 'in', ids));
+  unsub = onSnapshot(q, snap => {
     trades = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     recompute();
   }, err => {
     $('app').hidden = true; $('signin').hidden = false;
     $('signinMsg').textContent = err.code === 'permission-denied'
-      ? `${user.email} isn't on the allowed list. Add it to firestore.rules and functions/index.js, then deploy.` : err.message;
+      ? `${user.email} isn't on the allowed list, or the latest Firestore rules haven't been published.` : err.message;
   });
 });
 
@@ -465,7 +500,7 @@ function recompute() {
   byAcct = C.positionsByAccount(trades);
   const v = A.viewById(view);
   pos = C.combine(byAcct, id => v.weight(A.accountById(id)));
-  $('viewName').textContent = '· ' + v.label;
+  $('viewName').textContent = '· ' + (view === 'all' ? (access.groups.length > 1 ? 'All accounts' : 'All EPiC accounts') : view.startsWith('group:') ? (view === 'group:epic' ? 'EPiC only' : 'Bennett only') : v.label);
   $('wNote').textContent = view === 'all' || view.startsWith('group') || view.startsWith('owner')
     ? 'What-ifs use the combined position for this view. Pick a single account under View to model a trade in that account.' : '';
   const coins = Object.keys(pos).sort((a, b) => (pos[b].netInvested) - (pos[a].netInvested));
@@ -511,7 +546,7 @@ function render() {
   $('tAfterTax').textContent = money(afterTax(total), 2); $('tAfterTax').className = 'value ' + cls(total);
   $('tAfterTaxSub').textContent = `at ${taxPct()}% top personal rate`;
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderViewbar(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
+  renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
 }
 
 function acctTotals(posMap) {
@@ -524,7 +559,7 @@ function acctTotals(posMap) {
 }
 function renderSummary() {
   const sf = fee(); $('sumFee').textContent = $('feeRate').value;
-  const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
+  const rows = [...scopeAccts(), ...(byAcct[''] && access.canEdit && scopeGroups().length > 1 ? [A.UNASSIGNED] : [])];
   $('sumCards').innerHTML = rows.map(a => {
     const pm = byAcct[a.id] || {}, t = acctTotals(pm);
     const held = Object.values(pm).filter(p => p.qty > 0).sort((x, y) => y.netInvested - x.netInvested);
@@ -548,10 +583,11 @@ function renderSummary() {
 }
 function renderPeople() {
   const sf = fee();
-  $('personCards').innerHTML = A.PEOPLE.map(person => {
-    const pm = C.combine(byAcct, id => A.accountById(id).owners[person] || 0), t = acctTotals(pm);
+  const sc = scopeIds();
+  $('personCards').innerHTML = A.PEOPLE.filter(person => scopeAccts().some(a => a.owners[person])).map(person => {
+    const pm = C.combine(byAcct, id => sc.has(id) ? A.accountById(id).owners[person] || 0 : 0), t = acctTotals(pm);
     const held = Object.values(pm).filter(p => p.qty > 1e-12).sort((x, y) => y.netInvested - x.netInvested);
-    const from = A.ACCOUNTS.filter(a => a.owners[person]).map(a => `${esc(a.short === 'Super' ? 'Super Fund' : a.short === 'Fam Trust' ? 'Family Trust' : a.short)} ${Math.round(a.owners[person] * 100)}%`).join(' · ');
+    const from = scopeAccts().filter(a => a.owners[person]).map(a => `${esc(nice(a))} ${Math.round(a.owners[person] * 100)}%`).join(' · ');
     return `<div class="card ${view === 'owner:' + person ? 'sel' : ''}" data-view="owner:${person}">
       <div><h3>${person}'s position</h3><div class="owners">${from}</div></div>
       <div class="kv">
@@ -571,8 +607,7 @@ function renderPeople() {
 }
 $('personCards').addEventListener('click', e => { const c = e.target.closest('[data-view]'); if (c) setView(c.dataset.view); });
 // ---------- buy more ----------
-const bmAcctOpts = A.ACCOUNTS.map(a => `<option value="${a.id}">${esc(a.entity)}</option>`).join('');
-$('bmAcct').innerHTML = bmAcctOpts; $('bmAcct').value = load('bmAcct', 'epic-ip');
+
 function simulate(acct, coin, spend, price, feePct) {
   const f = feePct / 100, q = spend > 0 ? spend / (price * (1 + f)) : 0;
   if (!q) return { qty: 0, byAcct };
@@ -583,17 +618,22 @@ function renderBuyMore() {
   const coins = [...new Set(['BTC', ...Object.values(byAcct).flatMap(pm => Object.keys(pm))])];
   const cur = $('bmCoin').value || 'BTC';
   $('bmCoin').innerHTML = coins.map(c => `<option ${c === cur ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  const sa = scopeAccts(), prevAcct = $('bmAcct').value || load('bmAcct', 'epic-ip');
+  $('bmAcct').innerHTML = sa.map(a => `<option value="${a.id}">${esc(a.entity)}</option>`).join('');
+  $('bmAcct').value = sa.some(a => a.id === prevAcct) ? prevAcct : (sa[0]?.id || '');
   const coin = $('bmCoin').value, acct = $('bmAcct').value, a = A.accountById(acct);
+  if (!acct) { $('bmTable').innerHTML = ''; $('bmSens').innerHTML = ''; return; }
   const live_ = priceOf(coin), price = Number($('bmPrice').value) || live_;
   const spend = Number($('bmSpend').value) || 0, feePct = Number($('bmFee').value) || 0, sf = fee();
   $('bmPrice').placeholder = live_ ? String(live_) : 'enter price';
   $('bmPriceNote').textContent = price ? `${coin} at ${money(price, price < 10 ? 4 : 0)}${$('bmPrice').value ? ' (your price)' : ' (live)'}` : 'No live price: type one in';
   if (!(price > 0)) { $('bmTable').innerHTML = '<tr><td class="muted left">Enter a price.</td></tr>'; $('bmSens').innerHTML = ''; return; }
   const sim = simulate(acct, coin, spend, price, feePct);
+  const sc = scopeIds();
   const scopes = [
     { label: a.entity, w: id => id === acct ? 1 : 0 },
-    ...A.PEOPLE.filter(p => a.owners[p]).map(p => ({ label: `${p}'s position (${Math.round(a.owners[p] * 100)}% of this buy)`, w: id => A.accountById(id).owners[p] || 0 })),
-    { label: 'All accounts', w: () => 1 },
+    ...A.PEOPLE.filter(p => a.owners[p]).map(p => ({ label: `${p}'s position${scopeGroups().length === 1 ? ' in ' + (a.group === 'epic' ? 'EPiC' : 'Bennett') : ''} (${Math.round(a.owners[p] * 100)}% of this buy)`, w: id => sc.has(id) ? A.accountById(id).owners[p] || 0 : 0 })),
+    { label: scopeLabel(), w: id => sc.has(id) ? 1 : 0 },
   ];
   const beCell = v => v == null ? '–' : v === 0 ? 'In profit' : money(v, v < 10 ? 4 : 0);
   const mvCell = (be) => { const m = C.moveNeeded(price, be); return `<td class="num ${m == null ? '' : m <= 0 ? 'up' : 'down'}">${m == null ? '–' : m <= 0 ? '✓' : pct(m)}</td>`; };
@@ -631,21 +671,35 @@ function fillStrategyInputs() {
   set('stEpicTotal', strat.epicTotal); set('stEpicPct', strat.epicPct); set('stBenTotal', strat.benTotal); set('stBenPct', strat.benPct); set('stTax', strat.taxPct);
 }
 let stTimer;
+const EPIC_IDS = A.ACCOUNTS.filter(a => a.group === 'epic').map(a => a.id), BEN_IDS = A.ACCOUNTS.filter(a => a.group === 'bennett').map(a => a.id);
+const pick = (o, ids) => Object.fromEntries(ids.filter(i => o?.[i] != null).map(i => [i, o[i]]));
 function saveStrategy() {
   save('strategy', strat);
+  if (!access.canEdit) return;
   clearTimeout(stTimer);
   stTimer = setTimeout(async () => {
-    try { await setDoc(doc(db, 'settings', 'strategy'), { ...strat, updatedAt: Date.now(), by: auth.currentUser.email }); $('stSaved').textContent = 'Saved'; }
-    catch (e) { $('stSaved').textContent = e.code === 'permission-denied' ? 'Saved on this device only: publish the updated Firestore rules to sync across devices' : 'Couldn’t save: ' + e.message; }
+    const meta = { updatedAt: Date.now(), by: auth.currentUser.email };
+    try {
+      await Promise.all([
+        setDoc(doc(db, 'settings', 'epic'), { total: strat.epicTotal, pct: strat.epicPct, cash: pick(strat.cash, EPIC_IDS), ...meta }),
+        access.groups.includes('bennett') && setDoc(doc(db, 'settings', 'bennett'), { total: strat.benTotal, pct: strat.benPct, cash: pick(strat.cash, BEN_IDS), ...meta }),
+        setDoc(doc(db, 'settings', 'general'), { taxPct: strat.taxPct, ...meta }),
+      ]);
+      $('stSaved').textContent = 'Saved';
+    } catch (e) { $('stSaved').textContent = e.code === 'permission-denied' ? 'Saved on this device only: publish the updated Firestore rules to sync across devices' : 'Couldn’t save: ' + e.message; }
   }, 600);
 }
-let stratUnsub = null;
+let stratUnsubs = [];
 function watchStrategy() {
-  if (stratUnsub) stratUnsub();
-  stratUnsub = onSnapshot(doc(db, 'settings', 'strategy'), d => {
-    if (d.exists()) { strat = mergeStrat(d.data()); save('strategy', strat); }
-    fillStrategyInputs(); render();
-  }, () => { fillStrategyInputs(); });
+  stratUnsubs.forEach(u => u()); stratUnsubs = [];
+  const apply = (id, d) => {
+    if (id === 'epic') Object.assign(strat, { epicTotal: d.total ?? strat.epicTotal, epicPct: d.pct ?? strat.epicPct, cash: { ...strat.cash, ...(d.cash || {}) } });
+    if (id === 'bennett') Object.assign(strat, { benTotal: d.total ?? strat.benTotal, benPct: d.pct ?? strat.benPct, cash: { ...strat.cash, ...(d.cash || {}) } });
+    if (id === 'general') strat.taxPct = d.taxPct ?? strat.taxPct;
+    save('strategy', strat);
+  };
+  const ids = ['epic', 'general', ...(access.groups.includes('bennett') ? ['bennett'] : [])];
+  for (const id of ids) stratUnsubs.push(onSnapshot(doc(db, 'settings', id), d => { if (d.exists()) apply(id, d.data()); fillStrategyInputs(); render(); }, () => fillStrategyInputs()));
 }
 [['stEpicTotal', 'epicTotal'], ['stEpicPct', 'epicPct'], ['stBenTotal', 'benTotal'], ['stBenPct', 'benPct'], ['stTax', 'taxPct']].forEach(([id, k]) =>
   $(id).addEventListener('input', () => { strat[k] = Number($(id).value) || 0; saveStrategy(); render(); }));
@@ -656,7 +710,10 @@ function renderStrategy() {
     { id: 'bennett', name: 'Bennett', totalLabel: 'Equity', total: strat.benTotal, pct: strat.benPct, owners: 'Brad 100%' },
   ];
   const P = v => (v * 100).toFixed(1) + '%';
-  $('strategyCards').innerHTML = groups.map(g => {
+  const sg = scopeGroups();
+  document.querySelectorAll('.st-epic').forEach(x => x.hidden = !sg.includes('epic'));
+  document.querySelectorAll('.st-ben').forEach(x => x.hidden = !sg.includes('bennett'));
+  $('strategyCards').innerHTML = groups.filter(g => sg.includes(g.id)).map(g => {
     const accts = A.ACCOUNTS.filter(a => a.group === g.id);
     const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
     const sum = k => rows.reduce((x, r) => x + r[k], 0);
@@ -695,7 +752,7 @@ function renderStrategy() {
       <div class="tablewrap"><table>
         <thead><tr><th>Account</th><th>Crypto value</th><th>AUD cash in CoinSpot</th><th>Total</th><th>% of ${g.totalLabel.toLowerCase()}</th><th>Overall P/L</th><th>P/L % of ${g.totalLabel.toLowerCase()}</th></tr></thead>
         <tbody>${rows.map(r => `<tr><td>${esc(r.a.entity)}</td><td class="num">${money(r.coins, 0)}</td>
-          <td><input class="cash-in" type="number" step="any" min="0" data-cash="${r.a.id}" value="${r.cash || ''}" placeholder="0"></td>
+          <td>${access.canEdit ? `<input class="cash-in" type="number" step="any" min="0" data-cash="${r.a.id}" value="${r.cash || ''}" placeholder="0">` : `<span class="num">${money(r.cash, 0)}</span>`}</td>
           <td class="num">${money(r.coins + r.cash, 0)}</td><td class="num">${P(share(r.coins + r.cash))}</td>
           <td class="num ${cls(r.pl)}">${money(r.pl, 0)}</td><td class="num ${cls(r.pl)}">${P(share(r.pl))}</td></tr>`).join('')}
           <tr style="font-weight:700"><td>${g.name} total</td><td class="num">${money(coins, 0)}</td><td class="num">${money(cash, 0)}</td><td class="num">${money(inCrypto, 0)}</td><td class="num">${P(share(inCrypto))}</td><td class="num ${cls(pl)}">${money(pl, 0)}</td><td class="num ${cls(pl)}">${P(share(pl))}</td></tr></tbody>
@@ -730,10 +787,10 @@ function showTab(t) {
   document.querySelectorAll('.tabbar [data-tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === t)));
   $('tabPortfolio').hidden = t !== 'portfolio'; $('tabStrategy').hidden = t !== 'strategy';
 }
-showTab(load('tab', 'portfolio'));
+showTab(load('tab', 'strategy'));
 fillStrategyInputs();
 function renderFY() {
-  const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
+  const rows = [...scopeAccts(), ...(byAcct[''] && access.canEdit && scopeGroups().length > 1 ? [A.UNASSIGNED] : [])];
   const fyOf = pm => { const o = {}; for (const p of Object.values(pm)) for (const [k, v] of Object.entries(p.realizedByFY || {})) o[k] = (o[k] || 0) + v; return o; };
   const per = rows.map(a => ({ a, fy: fyOf(byAcct[a.id] || {}) }));
   const fys = [...new Set(per.flatMap(r => Object.keys(r.fy)))].sort();
@@ -743,12 +800,12 @@ function renderFY() {
   for (const { a, fy } of per) for (const f of fys) { tot[f] = (tot[f] || 0) + (fy[f] || 0); for (const p of A.PEOPLE) share[p][f] = (share[p][f] || 0) + (fy[f] || 0) * (a.owners[p] || 0); }
   $('fyTable').innerHTML = `<thead><tr><th>Account</th>${fys.map(f => `<th>${f}</th>`).join('')}</tr></thead><tbody>`
     + per.map(({ a, fy }) => `<tr><td>${esc(a.entity)}</td>${fys.map(f => cell(fy[f] || 0)).join('')}</tr>`).join('')
-    + `<tr style="font-weight:700"><td>All 4 accounts</td>${fys.map(f => cell(tot[f])).join('')}</tr>`
-    + A.PEOPLE.map(p => `<tr><td class="muted">${p}'s share</td>${fys.map(f => cell(share[p][f])).join('')}</tr>`).join('') + '</tbody>';
+    + `<tr style="font-weight:700"><td>${scopeLabel()}</td>${fys.map(f => cell(tot[f])).join('')}</tr>`
+    + A.PEOPLE.filter(p => scopeAccts().some(a => a.owners[p])).map(p => `<tr><td class="muted">${p}'s share</td>${fys.map(f => cell(share[p][f])).join('')}</tr>`).join('') + '</tbody>';
 }
 $('sumCards').addEventListener('click', e => { const c = e.target.closest('[data-view]'); if (c) setView(c.dataset.view); });
 function renderAccounts() {
-  const rows = [...A.ACCOUNTS, ...(byAcct[''] ? [A.UNASSIGNED] : [])];
+  const rows = [...scopeAccts(), ...(byAcct[''] && access.canEdit && scopeGroups().length > 1 ? [A.UNASSIGNED] : [])];
   const sum = { net: 0, value: 0, total: 0, real: 0, Brad: 0, Rob: 0 };
   $('acctBody').innerHTML = rows.map(a => {
     const t = acctTotals(byAcct[a.id] || {});
@@ -763,18 +820,22 @@ function renderAccounts() {
       <td class="num ${cls(share('Brad'))}">${a.owners.Brad ? money(share('Brad'), 2) : '–'}</td>
       <td class="num ${cls(share('Rob'))}">${a.owners.Rob ? money(share('Rob'), 2) : '–'}</td></tr>`;
   }).join('') + `<tr class="pick ${view === 'all' ? 'sel' : ''}" data-view="all" style="font-weight:700">
-      <td>All 4 accounts</td><td></td><td class="num">${money(sum.net, 2)}</td><td class="num">${money(sum.value, 2)}</td>
+      <td>${scopeLabel()}</td><td></td><td class="num">${money(sum.net, 2)}</td><td class="num">${money(sum.value, 2)}</td>
       <td class="num ${cls(sum.total)}">${money(sum.total, 2)}</td><td class="num ${cls(sum.real)}">${money(sum.real, 2)}</td>
       <td class="num ${cls(sum.Brad)}">${money(sum.Brad, 2)}</td><td class="num ${cls(sum.Rob)}">${money(sum.Rob, 2)}</td></tr>`;
 }
 $('acctBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-view]'); if (tr) setView(tr.dataset.view); });
 $('view').onchange = () => setView($('view').value);
 function setView(v) { view = v; save('view', v); $('view').value = v; $('wPrice').value = ''; recompute(); }
-const VIEWBAR = [['all', 'All accounts', 'all'], 'sep', ['group:epic', 'EPiC'], ['group:bennett', 'Bennett'], 'sep',
-  ...A.ACCOUNTS.map(a => ['acct:' + a.id, a.short === 'Super' ? 'Super Fund' : a.short === 'Fam Trust' ? 'Family Trust' : a.short]), 'sep',
-  ...A.PEOPLE.map(p => ['owner:' + p, p + "'s position"])];
+function viewbarItems() {
+  const vis = visibleAccts(), groups = [...new Set(vis.map(a => a.group))];
+  return [['all', groups.length > 1 ? 'All accounts' : 'All EPiC', 'all'], 'sep',
+    ...(groups.length > 1 ? [...groups.map(g => ['group:' + g, g === 'epic' ? 'EPiC only' : 'Bennett only']), 'sep'] : []),
+    ...vis.map(a => ['acct:' + a.id, nice(a)]), 'sep',
+    ...A.PEOPLE.filter(p => vis.some(a => a.owners[p])).map(p => ['owner:' + p, p + "'s position"])];
+}
 function renderViewbar() {
-  $('viewbar').innerHTML = VIEWBAR.map(b => b === 'sep' ? '<span class="sep"></span>'
+  $('viewbar').innerHTML = viewbarItems().map(b => b === 'sep' ? '<span class="sep"></span>'
     : `<button class="${b[2] || ''}" data-view="${b[0]}" aria-pressed="${view === b[0]}" title="${esc(A.viewById(b[0]).label)}">${esc(b[1])}</button>`).join('');
 }
 $('viewbar').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view); });
@@ -961,7 +1022,7 @@ async function ask() {
     const res = await httpsCallable(functions, 'ask', { timeout: 120000 })({
       question: q, currency: settings.currency, sellFeePct: Number($('feeRate').value) || 0, today: new Date().toISOString().slice(0, 10),
       view: A.viewById(view).label,
-      accounts: A.ACCOUNTS.map(a => ({ id: a.id, entity: a.entity, email: a.email, owners: a.owners, totals: acctTotals(byAcct[a.id] || {}),
+      accounts: visibleAccts().map(a => ({ id: a.id, entity: a.entity, email: a.email, owners: a.owners, totals: acctTotals(byAcct[a.id] || {}),
         positions: Object.values(byAcct[a.id] || {}).map(p => ({ coin: p.coin, holding: p.qty, avgCost: p.avgCost, netInvested: p.netInvested, realized: p.realized, cashBreakEven: C.breakEven(p, sf).cashBreakEven })) })),
       positions: summary, trades: C.sortTrades(trades).slice(-500).map(({ account, date, coin, side, qty, price, fee, exchange, notes }) => ({ account, date, coin, side, qty, price, fee, exchange, notes })),
     });
