@@ -421,6 +421,11 @@ onAuthStateChanged(auth, user => {
   if (!user) { trades = []; return; }
   $('who').textContent = user.email;
   access = A.userAccess(user.email);
+  if (!access.groups.length) {
+    $('app').hidden = true; $('settings').hidden = false; $('signin').hidden = false;
+    $('signinMsg').innerHTML = `You're signed in as <b>${esc(user.email)}</b>, which doesn't have access to this portal. Click <b>Sign out</b> (top right), then sign in again and choose an account that does.`;
+    return;
+  }
   buildPickers();
   watchStrategy();
   const ids = visibleAccts().map(a => a.id);
