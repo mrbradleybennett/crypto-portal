@@ -39,6 +39,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
 .card table{font-size:13px} .card th,.card td{padding:5px 6px}
+.ticker-wrap{padding:14px 18px}
+.ticker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tick{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
+.tick.held{border-color:#6b5414}
+.tick .sym{font-weight:700;font-size:13px} .tick.held .sym{color:var(--accent)}
+.tick .px{font-size:17px;font-weight:700} .tick .ch{font-size:12px}
 .tag{display:inline-block;padding:0 6px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-size:11px;margin:1px 2px 1px 0;color:var(--muted)}
 button{cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);padding:8px 14px;min-height:38px;font-weight:600}
 button:hover{border-color:var(--muted)}
@@ -125,6 +131,10 @@ tbody tr.sel{background:#1d2633}
   </section>
 
   <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
+    <section class="panel ticker-wrap">
+      <div class="ticker" id="ticker"></div>
+      <div class="muted" style="font-size:12px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><span id="tickerStamp">Loading prices…</span><span>· refreshes every 60 seconds · gold = coins you hold</span></div>
+    </section>
     <section class="panel" id="emptyState" hidden style="border-color:var(--accent)">
       <h2>Import your trades</h2>
       <p class="muted" style="margin:0 0 12px">Click below and select all four CoinSpot order-history files at once (hold Cmd or Ctrl to pick several). Each file's account is worked out from its name.</p>
@@ -337,22 +347,47 @@ async function coinId(sym) {
   return '';
 }
 let lastFetch = 0;
+const WATCH = ['BTC', 'ETH', 'XRP', 'SOL', 'TAO', 'WLFI'];
+let change = {};             // COIN -> 24h % change
+let fetching = false;
+function allCoins() {
+  const held = new Set();
+  for (const pm of Object.values(byAcct)) for (const p of Object.values(pm)) if (p.qty > 0) held.add(p.coin);
+  return { held, coins: [...new Set([...held, ...WATCH, ...(selected ? [selected] : [])])] };
+}
 async function fetchPrices(force) {
-  const coins = Object.keys(pos).filter(c => pos[c].qty > 0 || c === selected);
-  if (!coins.length || (!force && Date.now() - lastFetch < 60000)) return;
-  lastFetch = Date.now();
+  if (fetching || (!force && Date.now() - lastFetch < 60000)) return;
+  fetching = true; lastFetch = Date.now();
+  const { coins } = allCoins();
   const ids = {};
-  for (const c of coins) { const id = pos[c].coinId || await coinId(c); if (id) ids[id] = c; }
-  if (!Object.keys(ids).length) return;
+  for (const c of coins) {
+    const fromTrade = Object.values(byAcct).map(pm => pm[c]?.coinId).find(Boolean);
+    const id = fromTrade || await coinId(c); if (id) ids[id] = c;
+  }
   try {
     const vs = settings.currency.toLowerCase();
-    const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${Object.keys(ids).join(',')}&vs_currencies=${vs}`);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${Object.keys(ids).join(',')}&vs_currencies=${vs}&include_24hr_change=true`);
+    if (!r.ok) throw new Error(r.status === 429 ? 'rate limited, will retry' : 'HTTP ' + r.status);
     const j = await r.json();
-    for (const [id, c] of Object.entries(ids)) if (j[id]?.[vs]) live[c] = j[id][vs];
-    $('priceStamp').textContent = 'Live prices from CoinGecko · ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
-  } catch (e) { $('priceStamp').textContent = 'Couldn’t fetch live prices (' + e.message + '). Type prices in the table.'; }
+    for (const [id, c] of Object.entries(ids)) if (j[id]?.[vs]) { live[c] = j[id][vs]; change[c] = j[id][vs + '_24h_change']; }
+    const stamp = 'Live from CoinGecko · updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    $('priceStamp').textContent = stamp; $('tickerStamp').textContent = stamp;
+  } catch (e) {
+    const msg = 'Couldn’t fetch live prices (' + e.message + ').';
+    $('priceStamp').textContent = msg + ' Type prices in the table.'; $('tickerStamp').textContent = msg;
+  }
+  fetching = false;
   render();
+}
+function renderTicker() {
+  const { held, coins } = allCoins();
+  $('ticker').innerHTML = coins.map(c => {
+    const px = live[c], ch = change[c], man = manual[c] > 0;
+    return `<div class="tick ${held.has(c) ? 'held' : ''}" title="${held.has(c) ? 'You hold ' + esc(c) : 'Watching'}${man ? ' · manual price ' + money(manual[c]) + ' in use' : ''}">
+      <span class="sym">${esc(c)}${man ? ' ✎' : ''}</span>
+      <span class="num px">${px ? money(px, px < 1 ? 4 : px < 100 ? 3 : 0) : '…'}</span>
+      <span class="num ch ${ch > 0 ? 'up' : ch < 0 ? 'down' : ''}">${ch == null ? '' : (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2) + '% 24h'}</span></div>`;
+  }).join('');
 }
 setInterval(() => !$('app').hidden && fetchPrices(), 60000);
 $('refresh').onclick = () => fetchPrices(true);
@@ -406,7 +441,7 @@ function render() {
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
+  renderTicker(); renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
 }
 
 function acctTotals(posMap) {
