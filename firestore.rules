@@ -11,7 +11,7 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
     function isBrad() {
-      return signedIn() && request.auth.token.email in ['mr.bradley.bennett@gmail.com'];
+      return signedIn() && request.auth.token.email in ['mr.bradley.bennett@gmail.com', 'brad@epicagile.com.au'];
     }
     function isRob() {
       return signedIn() && request.auth.token.email in ['rob@epicagile.com.au'];

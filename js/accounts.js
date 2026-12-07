@@ -35,6 +35,7 @@ export function accountFromFileName(name) {
 // Keep in step with firestore.rules (the rules are what actually enforce this).
 export const USERS = {
   'mr.bradley.bennett@gmail.com': { name: 'Brad', groups: ['epic', 'bennett'], canEdit: true },
+  'brad@epicagile.com.au': { name: 'Brad', groups: ['epic', 'bennett'], canEdit: true },
   'rob@epicagile.com.au': { name: 'Rob', groups: ['epic'], canEdit: false },
 };
 export const userAccess = email => USERS[String(email || '').toLowerCase()] || { name: '', groups: [], canEdit: false };
