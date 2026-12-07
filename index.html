@@ -125,6 +125,12 @@ tbody tr.sel{background:#1d2633}
   </section>
 
   <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
+    <section class="panel" id="emptyState" hidden style="border-color:var(--accent)">
+      <h2>Import your trades</h2>
+      <p class="muted" style="margin:0 0 12px">Click below and select all four CoinSpot order-history files at once (hold Cmd or Ctrl to pick several). Each file's account is worked out from its name.</p>
+      <button class="primary" id="emptyImport">Import CoinSpot CSV files</button>
+      <p class="warn" id="importMsg" style="margin:12px 0 0"></p>
+    </section>
     <div class="tiles">
       <div class="tile"><div class="label">Portfolio value</div><div class="value" id="tValue">–</div><div class="sub">after sell fees</div></div>
       <div class="tile"><div class="label">Cash still in</div><div class="value" id="tNet">–</div><div class="sub">bought minus sold</div></div>
@@ -393,6 +399,7 @@ function render() {
       <td class="left">${Object.entries(p.accounts || {}).map(([a, q]) => `<span class="tag" title="${esc(A.accountById(a).entity)}: ${qty(q)}">${esc(A.accountById(a).short)}</span>`).join('')}</td></tr>`;
   }).join('');
   $('posEmpty').hidden = coins.length > 0;
+  $('emptyState').hidden = trades.length > 0;
   $('tValue').textContent = priced ? money(value, 2) : money(value, 2) + '*';
   $('tValue').nextElementSibling.textContent = priced ? 'after sell fees' : '* some coins have no price yet';
   $('tNet').textContent = money(net, 2);
@@ -599,6 +606,8 @@ $('moreTrades').onclick = () => { showAll = !showAll; renderTrades(); };
 
 // ---------- CSV ----------
 $('importBtn').onclick = () => $('importFile').click();
+$('emptyImport').onclick = () => $('importFile').click();
+const importNote = html => { $('warnings').innerHTML = html; $('importMsg').innerHTML = html; };
 $('importFile').onchange = async () => {
   const files = [...$('importFile').files]; $('importFile').value = '';
   // Duplicate check against trades already saved, counting repeats: a file can hold genuinely identical trades.
@@ -621,9 +630,13 @@ $('importFile').onchange = async () => {
       toAdd.slice(i, i + 400).forEach((t, j) => b.set(doc(collection(db, 'trades')), { ...t, coinId: KNOWN[t.coin] || idCache[t.coin] || '', createdAt: Date.now() + i + j, by: auth.currentUser.email }));
       await b.commit();
     }
-    $('warnings').innerHTML = '<b>Import:</b><br>' + report.map(esc).join('<br>');
+    importNote('<b>Import:</b><br>' + report.map(esc).join('<br>'));
     toast(`Imported ${toAdd.length} trades from ${files.length} file${files.length > 1 ? 's' : ''}`);
-  } catch (err) { toast('Import failed: ' + err.message); }
+  } catch (err) {
+    importNote('<b>Import failed:</b> ' + esc(err.code === 'permission-denied'
+      ? "the database refused the save. Check the Firestore rules are published and list the email you're signed in with (" + auth.currentUser.email + ")."
+      : err.message));
+  }
 };
 $('exportBtn').onclick = () => {
   const blob = new Blob([C.toCSV(trades)], { type: 'text/csv' });
