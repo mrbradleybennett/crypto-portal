@@ -39,6 +39,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
 .card table{font-size:13px} .card th,.card td{padding:5px 6px}
+.viewbar{display:flex;gap:6px;flex-wrap:wrap}
+.viewbar button{min-height:34px;padding:6px 12px;font-size:13px;border-radius:999px}
+.viewbar button.all{font-weight:700}
+.viewbar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111}
+.viewbar .sep{width:1px;background:var(--line);margin:4px 4px}
 .ticker-wrap{padding:14px 18px}
 .ticker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tick{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column}
@@ -131,6 +136,7 @@ tbody tr.sel{background:#1d2633}
   </section>
 
   <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
+    <nav class="viewbar" id="viewbar" aria-label="Choose view"></nav>
     <section class="panel ticker-wrap">
       <div class="ticker" id="ticker"></div>
       <div class="muted" style="font-size:12px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><span id="tickerStamp">Loading prices…</span><span>· refreshes every 60 seconds · gold = coins you hold</span></div>
@@ -441,7 +447,7 @@ function render() {
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderTicker(); renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
+  renderViewbar(); renderTicker(); renderSummary(); renderFY(); renderAccounts(); renderTrades(); renderWhatIf();
 }
 
 function acctTotals(posMap) {
@@ -513,6 +519,14 @@ function renderAccounts() {
 $('acctBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-view]'); if (tr) setView(tr.dataset.view); });
 $('view').onchange = () => setView($('view').value);
 function setView(v) { view = v; save('view', v); $('view').value = v; $('wPrice').value = ''; recompute(); }
+const VIEWBAR = [['all', 'All accounts', 'all'], 'sep', ['group:epic', 'EPiC'], ['group:bennett', 'Bennett'], 'sep',
+  ...A.ACCOUNTS.map(a => ['acct:' + a.id, a.short === 'Super' ? 'Super Fund' : a.short === 'Fam Trust' ? 'Family Trust' : a.short]), 'sep',
+  ...A.PEOPLE.map(p => ['owner:' + p, p + "'s share"])];
+function renderViewbar() {
+  $('viewbar').innerHTML = VIEWBAR.map(b => b === 'sep' ? '<span class="sep"></span>'
+    : `<button class="${b[2] || ''}" data-view="${b[0]}" aria-pressed="${view === b[0]}" title="${esc(A.viewById(b[0]).label)}">${esc(b[1])}</button>`).join('');
+}
+$('viewbar').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) setView(b.dataset.view); });
 
 $('posBody').addEventListener('click', e => {
   if (e.target.matches('input')) return;
