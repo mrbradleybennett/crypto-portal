@@ -40,6 +40,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 #strategyCards .kv{grid-template-columns:repeat(3,1fr)}
 .kv em{font-style:normal;font-size:12px;color:var(--muted)}
 .kv.impact b{font-size:20px}
+.kv .canbuy{display:block;margin-top:6px;font-size:13px;padding:5px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line)}
+.canbuy b{font-size:13px!important;font-family:var(--mono)}
 @media (max-width:520px){.kv{grid-template-columns:repeat(2,1fr)}}
 .kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
 .card table{font-size:13px} .card th,.card td{padding:5px 6px}
@@ -725,6 +727,12 @@ function renderStrategy() {
     const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
     const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
     const share = v => total > 0 ? v / total : 0;
+    // Can buy = agreed % of the total, less this loss as a % of the total (a profit adds to it).
+    const buyLeft = v => {
+      if (!(total > 0)) return '';
+      const leftPct = g.pct / 100 + share(v), left = total * leftPct;
+      return `<div class="canbuy ${left >= 0 ? 'up' : 'down'}">Can buy: ${g.pct}% ${v < 0 ? '−' : '+'} ${P(Math.abs(share(v)))} = <b>${left < 0 ? '−' : ''}${P(Math.abs(leftPct))}</b> · <b>${left < 0 ? '−' : ''}${money(Math.abs(left), 0)}</b></div>`;
+    };
     const head = budget - inCrypto, headCommitted = budget - net, canBuy = budget - coins + pl;   // = agreed − crypto held − loss to date (= agreed − money committed)
     const verdict = total <= 0 ? 'Enter the total to see the split.'
       : head >= 0 ? `Crypto accounts (crypto + AUD cash) are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, under the agreed <b>${g.pct}%</b>. Room to add <b class="up">${money(head, 0)}</b> to the accounts before reaching it.`
@@ -737,9 +745,9 @@ function renderStrategy() {
         <div><span>In crypto accounts</span><b>${money(inCrypto, 0)}</b></div>
       </div>
       <div class="kv impact">
-        <div><span>P/L impact on ${g.totalLabel.toLowerCase()}</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(pl)) : '–'}</b><em>${money(pl, 0)} overall P/L</em></div>
-        <div><span>After tax (${taxPct()}%)</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(afterTax(pl))) : '–'}</b><em>${money(afterTax(pl), 0)}</em></div>
-        <div><span>Realised so far</span><b class="${cls(real)}">${total > 0 ? (real > 0 ? '+' : '') + P(share(real)) : '–'}</b><em>${money(real, 0)} locked in by sells</em></div>
+        <div><span>P/L impact on ${g.totalLabel.toLowerCase()}</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(pl)) : '–'}</b><em>${money(pl, 0)} overall P/L</em>${buyLeft(pl)}</div>
+        <div><span>After tax (${taxPct()}%)</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(afterTax(pl))) : '–'}</b><em>${money(afterTax(pl), 0)}</em>${buyLeft(afterTax(pl))}</div>
+        <div><span>Realised so far</span><b class="${cls(real)}">${total > 0 ? (real > 0 ? '+' : '') + P(share(real)) : '–'}</b><em>${money(real, 0)} locked in by sells</em>${buyLeft(real)}</div>
       </div>
       <div class="stack" title="Share of ${g.totalLabel.toLowerCase()}">
         <div class="s-coins" style="width:${Math.min(100, share(coins) * 100)}%"></div>
