@@ -69,7 +69,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .tabpane[hidden]{display:none!important}
 .stack{display:flex;height:26px;border-radius:7px;overflow:hidden;background:var(--line);position:relative}
 .stack div{height:100%}
-.stack .s-coins{background:var(--accent)} .stack .s-cash{background:var(--blue)} .stack .s-out{background:#2a3441}
+.stack .s-coins{background:var(--accent)} .stack .s-cash{background:var(--blue)} .stack .s-out{background:#2a3441} .stack .s-loss{background:repeating-linear-gradient(135deg,var(--down) 0 6px,#c94444 6px 12px)} .stack .s-gain{background:var(--up)}
 .stack .marker{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -792,12 +792,14 @@ function renderStrategy() {
       </div>
       <div class="stack" title="Share of ${g.totalLabel.toLowerCase()}">
         <div class="s-coins" style="width:${Math.min(100, share(coins) * 100)}%"></div>
+        ${pl ? `<div class="${pl < 0 ? 's-loss' : 's-gain'}" style="width:${Math.min(100, share(Math.abs(pl)) * 100)}%" title="${pl < 0 ? 'Loss' : 'Profit'} to date ${P(share(Math.abs(pl)))} · ${money(Math.abs(pl), 0)}"></div>` : ''}
         <div class="s-cash" style="width:${Math.min(100, share(cash) * 100)}%"></div>
         <div class="s-out" style="flex:1"></div>
         <div class="marker" style="left:calc(${Math.min(100, g.pct)}% - 1px)" title="Agreed ${g.pct}%"></div>
       </div>
       <div class="legend">
         <span><i style="background:var(--accent)"></i>Crypto held ${P(share(coins))} · ${money(coins, 0)}</span>
+        ${pl ? `<span><i style="background:var(${pl < 0 ? '--down' : '--up'})"></i>${pl < 0 ? 'Loss' : 'Profit'} to date <b class="${cls(pl)}">${P(share(Math.abs(pl)))}</b> · ${money(Math.abs(pl), 0)}</span>` : ''}
         <span><i style="background:var(--blue)"></i>AUD cash in CoinSpot ${P(share(cash))} · ${money(cash, 0)}</span>
         <span><i style="background:#2a3441"></i>Rest of ${g.totalLabel.toLowerCase()} ${P(share(outside))} · ${money(outside, 0)}</span>
         <span><i style="background:var(--ink);width:3px"></i>Agreed ${g.pct}%</span>
