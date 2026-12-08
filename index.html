@@ -71,6 +71,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .stack div{height:100%}
 .stack .s-coins{background:var(--accent)} .stack .s-cash{background:var(--blue)} .stack .s-out{background:#2a3441} .stack .s-loss{background:repeating-linear-gradient(135deg,var(--down) 0 6px,#c94444 6px 12px)} .stack .s-gain{background:var(--up)}
 .stack .marker{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.stack .ref{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(255,255,255,.55)}
+.scale{position:relative;height:13px;margin-top:-3px;font-size:10px;color:var(--muted);font-family:var(--mono)}
+.scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .cash-in{width:130px;text-align:right;font-family:var(--mono);padding:4px 8px;min-height:30px}
@@ -798,14 +801,17 @@ function renderStrategy() {
     const F = fig(null), { rows, coins, cash, net, pl, real, inCrypto, outside, keptPL } = F;
     const share = v => total > 0 ? v / total : 0;
     const afterG = () => keptPL, afterOut = v => v * (1 - payoutTax() / 100);
+    const REF_MARKS = [33, 50, 75];
     const barBlock = (v, label, f = F) => { const { coins, cash, outside } = f; return `<div class="barblock"><div class="barlabel">${label}</div>
       <div class="stack" title="Share of ${g.totalLabel.toLowerCase()}">
         <div class="s-coins" style="width:${Math.min(100, share(coins) * 100)}%"></div>
         ${v ? `<div class="${v < 0 ? 's-loss' : 's-gain'}" style="width:${Math.min(100, share(Math.abs(v)) * 100)}%" title="${v < 0 ? 'Loss' : 'Profit'} ${P(share(Math.abs(v)))} · ${money(Math.abs(v), 0)}"></div>` : ''}
         <div class="s-cash" style="width:${Math.min(100, share(cash) * 100)}%"></div>
         <div class="s-out" style="flex:1"></div>
+        ${REF_MARKS.map(m => `<div class="ref" style="left:${m}%" title="${m}% of ${g.totalLabel.toLowerCase()}"></div>`).join('')}
         <div class="marker" style="left:calc(${Math.min(100, g.pct)}% - 1px)" title="Agreed ${g.pct}%"></div>
       </div>
+      <div class="scale">${REF_MARKS.map(m => `<span style="left:${m}%">${m}%</span>`).join('')}</div>
       <div class="legend">
         <span><i style="background:var(--accent)"></i>Crypto held ${P(share(coins))} · ${money(coins, 0)}</span>
         ${v ? `<span><i style="background:var(${v < 0 ? '--down' : '--up'})"></i>${v < 0 ? 'Loss' : 'Profit'} to date <b class="${cls(v)}">${P(share(Math.abs(v)))}</b> · ${money(Math.abs(v), 0)}</span>` : ''}
