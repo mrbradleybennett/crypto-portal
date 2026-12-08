@@ -270,7 +270,6 @@ tbody tr.sel{background:#1d2633}
         <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
         <label>Price <input id="bmPrice" type="number" step="any" min="0" placeholder="today's price"></label>
       </div>
-      <div class="tablewrap" style="margin-top:12px"><table id="bmTable"></table></div>
       <div id="bmChart" style="margin-top:14px"></div>
       <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are at the price above (live unless you type one) plus the buy fee.</p>
     </section>
@@ -633,19 +632,13 @@ function renderBuyMore() {
   const feePct = Number($('bmFee').value) || 0, sf = fee();
   $('bmPrice').placeholder = live_ ? String(live_) : 'enter price';
   $('bmPriceNote').textContent = price ? `BTC at ${money(price, 0)}${$('bmPrice').value ? ' (your price)' : ' (live)'}` : 'No live price: type one in';
-  if (!(price > 0)) { $('bmTable').innerHTML = '<tr><td class="muted left">Enter a price.</td></tr>'; $('bmChart').innerHTML = ''; return; }
-  const now = C.combine(byAcct, w)[coin], held = now?.qty || 0, b0 = now ? C.breakEven(now, sf).cashBreakEven : null;
-  const beCell = v => v == null ? '–' : v === 0 ? 'In profit' : money(v, 0);
-  const rows = [];
-  $('bmTable').innerHTML = `<thead><tr><th>BTC held now</th><th>BTC buy</th><th>All-cash B/E now</th><th>All-cash B/E after buy</th></tr></thead><tbody>`
-    + [0, 1, 2, 3, 4, 5].map(n => {
-      const spend = n * price * (1 + feePct / 100);
-      const after = n ? C.combine(simulate('__buy', coin, spend, price, feePct).byAcct, w)[coin] : now;
-      const b1 = after ? C.breakEven(after, sf).cashBreakEven : null;
-      rows.push({ n, be: b1 || 0 });
-      return `<tr><td class="num">${qty(+held.toFixed(6))}</td><td class="num">${n}${n ? ` <span class="muted">(${money(spend, 0)})</span>` : ''}</td>
-        <td class="num">${beCell(b0)}</td><td class="num ${b0 && b1 ? cls(b0 - b1) : ''}"><b>${beCell(b1)}</b></td></tr>`;
-    }).join('') + '</tbody>';
+  if (!(price > 0)) { $('bmChart').innerHTML = '<p class="muted">Enter a price.</p>'; return; }
+  const now = C.combine(byAcct, w)[coin], held = now?.qty || 0;
+  const rows = [0, 1, 2, 3, 4, 5].map(n => {
+    const spend = n * price * (1 + feePct / 100);
+    const after = n ? C.combine(simulate('__buy', coin, spend, price, feePct).byAcct, w)[coin] : now;
+    return { n, be: (after ? C.breakEven(after, sf).cashBreakEven : null) || 0 };
+  });
   $('bmChart').innerHTML = beChart(rows, price, held);
 }
 // Bar chart: all-cash break-even after buying 0–5 BTC, with a dashed line at the buy price.
