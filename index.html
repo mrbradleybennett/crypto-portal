@@ -39,7 +39,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 #strategyCards .kv{grid-template-columns:repeat(3,1fr)}
 .kv em{font-style:normal;font-size:12px;color:var(--muted)}
-#strategyCards .kv.impact{grid-template-columns:repeat(4,1fr)}
+.kv .po{font-size:12px;color:var(--muted);margin-top:2px}
+#strategyCards .kv.impact{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 @media (max-width:900px){#strategyCards .kv.impact{grid-template-columns:repeat(2,1fr)}}
 .kv.impact b{font-size:20px}
 .st-settings{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
@@ -552,8 +553,9 @@ function render() {
   $('tNet').textContent = money(net, 2);
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
-  $('tAfterTax').textContent = money(afterTax(total), 2); $('tAfterTax').className = 'value ' + cls(total);
-  $('tAfterTaxSub').textContent = `at ${taxPct()}% top personal rate`;
+  { const v = A.viewById(view), s = taxSplit(id => v.weight(A.accountById(id)));
+    $('tAfterTax').textContent = money(s.kept, 2); $('tAfterTax').className = 'value ' + cls(s.pl);
+    $('tAfterTaxSub').innerHTML = `kept in the entity: ${rateLabel(s)}` + (s.epic ? `<br>If EPiC profit is paid out (${payoutTax()}%): <b class="${cls(s.pl)}">${money(s.out, 0)}</b>` : ''); }
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
   renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
 }
@@ -579,7 +581,7 @@ function renderSummary() {
         <div><span>Cash in</span><b>${money(t.net, 0)}</b></div>
         <div><span>Value now</span><b>${money(t.value, 0)}</b></div>
         <div><span>Overall P/L</span><b class="${cls(t.total)}">${money(t.total, 0)}</b></div>
-        <div><span>After tax (${taxPct()}%)</span><b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
+        ${(s => `<div><span>After tax (${rateLabel(s)})</span><b class="${cls(t.total)}">${money(s.kept, 0)}</b>${paidOutLine(s)}</div>`)(taxSplit(id => id === a.id ? 1 : 0))}
       </div>
       ${held.length ? `<div class="tw"><table><thead><tr><th>Coin</th><th>Holding</th><th>Price</th><th>Cost B/E</th><th>All-cash B/E</th><th>Move</th></tr></thead><tbody>${held.map(p => {
         const px = priceOf(p.coin), be = C.breakEven(p, sf), mv = C.moveNeeded(px, be.cashBreakEven);
@@ -603,7 +605,7 @@ function renderPeople() {
         <div><span>Cash in</span><b>${money(t.net, 0)}</b></div>
         <div><span>Value now</span><b>${money(t.value, 0)}</b></div>
         <div><span>Overall P/L</span><b class="${cls(t.total)}">${money(t.total, 0)}</b></div>
-        <div><span>After tax (${taxPct()}%)</span><b class="${cls(t.total)}">${money(afterTax(t.total), 0)}</b></div>
+        ${(s => `<div><span>After tax (${rateLabel(s)})</span><b class="${cls(t.total)}">${money(s.kept, 0)}</b>${paidOutLine(s)}</div>`)(taxSplit(id => sc.has(id) ? A.accountById(id).owners[person] || 0 : 0))}
       </div>
       ${held.length ? `<div class="tw"><table><thead><tr><th>Coin</th><th>Share held</th><th>Value</th><th>Cost B/E</th><th>All-cash B/E</th><th>Move</th></tr></thead><tbody>${held.map(p => {
         const px = priceOf(p.coin), be = C.breakEven(p, sf), mv = C.moveNeeded(px, be.cashBreakEven), u = C.unrealized(p, px, sf);
@@ -670,11 +672,28 @@ function renderBuyMore() {
 function markChip() { document.querySelectorAll('#bmChips button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.amt) === (Number($('bmSpend').value) || 0)))); }
 $('bmChips').onclick = e => { const b = e.target.closest('button[data-amt]'); if (b) { $('bmSpend').value = b.dataset.amt; renderBuyMore(); } };
 // ---------- strategy settings (saved in Firestore settings/strategy) ----------
-const STRAT_DEFAULT = { epicTotal: 803000, epicPct: 33, benTotal: 3504186, benPct: 20, taxPct: 47, cash: { 'epic-ip': 225200.17 } };
+// Tax: EPiC profit is taxed at the company rate while it stays in EPiC (epicTax), and topped up to the
+// personal top rate when paid out (payoutTax). Bennett uses benTax.
+const STRAT_DEFAULT = { epicTotal: 803000, epicPct: 33, benTotal: 3504186, benPct: 20, epicTax: 30, benTax: 47, payoutTax: 47, cash: { 'epic-ip': 225200.17 } };
 const mergeStrat = d => ({ ...STRAT_DEFAULT, ...d, cash: { ...STRAT_DEFAULT.cash, ...(d?.cash || {}) } });
 let strat = mergeStrat(load('strategy', {}));
-const taxPct = () => Number(strat.taxPct ?? 47);
-const afterTax = v => v * (1 - taxPct() / 100);
+const rateNum = (v, d) => Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d;
+const epicTax = () => rateNum(strat.epicTax, 30), benTax = () => rateNum(strat.benTax, 47), payoutTax = () => rateNum(strat.payoutTax, 47);
+const groupOfId = id => A.accountById(id).group;
+const keptRate = id => groupOfId(id) === 'epic' ? epicTax() : groupOfId(id) === 'bennett' ? benTax() : payoutTax();
+const outRate = id => groupOfId(id) === 'epic' ? payoutTax() : keptRate(id);
+// P/L across accounts, weighted, after tax kept in the entity and after tax if EPiC profit is paid out.
+function taxSplit(weight) {
+  let pl = 0, kept = 0, out = 0, groups = new Set();
+  for (const [id, pm] of Object.entries(byAcct)) {
+    const w = weight(id); if (!w) continue;
+    const t = acctTotals(pm).total * w; groups.add(groupOfId(id));
+    pl += t; kept += t * (1 - keptRate(id) / 100); out += t * (1 - outRate(id) / 100);
+  }
+  return { pl, kept, out, epic: groups.has('epic'), bennett: groups.has('bennett') };
+}
+const rateLabel = s => [s.epic && `EPiC ${epicTax()}%`, s.bennett && `Bennett ${benTax()}%`].filter(Boolean).join(' · ') || `${payoutTax()}%`;
+const paidOutLine = (s, d = 0) => s.epic ? `<div class="po">If paid out (${payoutTax()}%): <b class="${cls(s.pl)}">${money(s.out, d)}</b></div>` : '';
 function fillStrategyInputs() {}
 let stTimer;
 const EPIC_IDS = A.ACCOUNTS.filter(a => a.group === 'epic').map(a => a.id), BEN_IDS = A.ACCOUNTS.filter(a => a.group === 'bennett').map(a => a.id);
@@ -687,9 +706,9 @@ function saveStrategy() {
     const meta = { updatedAt: Date.now(), by: auth.currentUser.email };
     try {
       await Promise.all([
-        setDoc(doc(db, 'settings', 'epic'), { total: strat.epicTotal, pct: strat.epicPct, cash: pick(strat.cash, EPIC_IDS), ...meta }),
-        access.groups.includes('bennett') && setDoc(doc(db, 'settings', 'bennett'), { total: strat.benTotal, pct: strat.benPct, cash: pick(strat.cash, BEN_IDS), ...meta }),
-        setDoc(doc(db, 'settings', 'general'), { taxPct: strat.taxPct, ...meta }),
+        setDoc(doc(db, 'settings', 'epic'), { total: strat.epicTotal, pct: strat.epicPct, tax: epicTax(), cash: pick(strat.cash, EPIC_IDS), ...meta }),
+        access.groups.includes('bennett') && setDoc(doc(db, 'settings', 'bennett'), { total: strat.benTotal, pct: strat.benPct, tax: benTax(), cash: pick(strat.cash, BEN_IDS), ...meta }),
+        setDoc(doc(db, 'settings', 'general'), { payoutTax: payoutTax(), ...meta }),
       ]);
       $('stSaved').textContent = 'Saved';
     } catch (e) { $('stSaved').textContent = e.code === 'permission-denied' ? 'Saved on this device only: publish the updated Firestore rules to sync across devices' : 'Couldn’t save: ' + e.message; }
@@ -699,9 +718,9 @@ let stratUnsubs = [];
 function watchStrategy() {
   stratUnsubs.forEach(u => u()); stratUnsubs = [];
   const apply = (id, d) => {
-    if (id === 'epic') Object.assign(strat, { epicTotal: d.total ?? strat.epicTotal, epicPct: d.pct ?? strat.epicPct, cash: { ...strat.cash, ...(d.cash || {}) } });
-    if (id === 'bennett') Object.assign(strat, { benTotal: d.total ?? strat.benTotal, benPct: d.pct ?? strat.benPct, cash: { ...strat.cash, ...(d.cash || {}) } });
-    if (id === 'general') strat.taxPct = d.taxPct ?? strat.taxPct;
+    if (id === 'epic') Object.assign(strat, { epicTotal: d.total ?? strat.epicTotal, epicPct: d.pct ?? strat.epicPct, epicTax: d.tax ?? strat.epicTax, cash: { ...strat.cash, ...(d.cash || {}) } });
+    if (id === 'bennett') Object.assign(strat, { benTotal: d.total ?? strat.benTotal, benPct: d.pct ?? strat.benPct, benTax: d.tax ?? strat.benTax, cash: { ...strat.cash, ...(d.cash || {}) } });
+    if (id === 'general') strat.payoutTax = d.payoutTax ?? strat.payoutTax;
     save('strategy', strat);
   };
   const ids = ['epic', 'general', ...(access.groups.includes('bennett') ? ['bennett'] : [])];
@@ -717,8 +736,8 @@ $('strategyCards').addEventListener('change', e => { if (e.target.dataset.st || 
 
 function renderStrategy() {
   const groups = [
-    { id: 'epic', name: 'EPiC', totalLabel: 'Bank', total: strat.epicTotal, pct: strat.epicPct, owners: 'Brad 50% · Rob 50%' },
-    { id: 'bennett', name: 'Bennett', totalLabel: 'Equity', total: strat.benTotal, pct: strat.benPct, owners: 'Brad 100%' },
+    { id: 'epic', name: 'EPiC', totalLabel: 'Bank', total: strat.epicTotal, pct: strat.epicPct, tax: epicTax(), taxKey: 'epicTax', owners: 'Brad 50% · Rob 50%' },
+    { id: 'bennett', name: 'Bennett', totalLabel: 'Equity', total: strat.benTotal, pct: strat.benPct, tax: benTax(), taxKey: 'benTax', owners: 'Brad 100%' },
   ];
   const P = v => (v * 100).toFixed(1) + '%';
   const sg = scopeGroups();
@@ -731,6 +750,7 @@ function renderStrategy() {
     const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
     const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
     const share = v => total > 0 ? v / total : 0;
+    const afterG = v => v * (1 - g.tax / 100), afterOut = v => v * (1 - payoutTax() / 100);
     // Can buy = agreed % of the total, less crypto held at today's prices, less this loss (a profit adds to it).
     const buyLeft = v => {
       if (!(total > 0)) return '';
@@ -753,8 +773,9 @@ function renderStrategy() {
         ${access.canEdit ? `
         <label>${g.totalLabel} (AUD) <input type="number" step="any" min="0" data-st="${g.id === 'epic' ? 'epicTotal' : 'benTotal'}" value="${g.total}"></label>
         <label>Agreed % <input type="number" step="0.1" min="0" max="100" data-st="${g.id === 'epic' ? 'epicPct' : 'benPct'}" value="${g.pct}"></label>
-        <label>Tax rate % <input type="number" step="0.1" min="0" max="100" data-st="taxPct" value="${taxPct()}"></label>`
-        : `<span>${g.totalLabel} <b class="num">${money(total, 0)}</b></span><span>Agreed <b class="num">${g.pct}%</b></span><span>Tax rate <b class="num">${taxPct()}%</b></span>`}
+        <label>${g.id === 'epic' ? 'Tax kept in EPiC %' : 'Tax rate %'} <input type="number" step="0.1" min="0" max="100" data-st="${g.taxKey}" value="${g.tax}"></label>
+        ${g.id === 'epic' ? `<label>Tax if paid out % <input type="number" step="0.1" min="0" max="100" data-st="payoutTax" value="${payoutTax()}"></label>` : ''}`
+        : `<span>${g.totalLabel} <b class="num">${money(total, 0)}</b></span><span>Agreed <b class="num">${g.pct}%</b></span><span>${g.id === 'epic' ? 'Tax kept in EPiC' : 'Tax rate'} <b class="num">${g.tax}%</b></span>${g.id === 'epic' ? `<span>Tax if paid out <b class="num">${payoutTax()}%</b></span>` : ''}`}
       </div>
       <div class="kv">
         <div><span>${g.totalLabel}</span><b>${money(total, 0)}</b></div>
@@ -763,7 +784,8 @@ function renderStrategy() {
       </div>
       <div class="kv impact">
         <div><span>P/L impact on ${g.totalLabel.toLowerCase()}</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(pl)) : '–'}</b><em>${money(pl, 0)} overall P/L</em>${buyLeft(pl)}</div>
-        <div><span>After tax (${taxPct()}%)</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(afterTax(pl))) : '–'}</b><em>${money(afterTax(pl), 0)}</em>${buyLeft(afterTax(pl))}</div>
+        <div><span>${g.id === 'epic' ? 'After tax, kept in EPiC' : 'After tax'} (${g.tax}%)</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(afterG(pl))) : '–'}</b><em>${money(afterG(pl), 0)}</em>${buyLeft(afterG(pl))}</div>
+        ${g.id === 'epic' ? `<div><span>After tax, if paid out (${payoutTax()}%)</span><b class="${cls(pl)}">${total > 0 ? (pl > 0 ? '+' : '') + P(share(afterOut(pl))) : '–'}</b><em>${money(afterOut(pl), 0)} to Brad and Rob</em>${buyLeft(afterOut(pl))}</div>` : ''}
         <div><span>Realised so far</span><b class="${cls(real)}">${total > 0 ? (real > 0 ? '+' : '') + P(share(real)) : '–'}</b><em>${money(real, 0)} locked in by sells</em>${buyLeft(real)}</div>
         <div><span>Reset (strategy only)</span><b>${total > 0 ? P(share(coins)) : '–'}</b><em>${money(coins, 0)} crypto held · losses ignored</em>${resetLeft()}</div>
       </div>
@@ -780,6 +802,7 @@ function renderStrategy() {
         <span><i style="background:var(--ink);width:3px"></i>Agreed ${g.pct}%</span>
       </div>
       <div class="verdict">${verdict}</div>
+      ${g.id === 'epic' ? `<p class="muted" style="font-size:12px;margin:0">Kept in EPiC uses the company rate. Paid out is the total once profit reaches Brad and Rob at the top personal rate (company tax counts toward it through franking credits). EPiC IP is a unit trust, so its profit is taxed in its unitholders' hands. The 30% only applies if those unitholders are companies.</p>` : ''}
       <div class="tablewrap"><table>
         <thead><tr><th>Account</th><th>Crypto value</th><th>AUD cash in CoinSpot</th><th>Total</th><th>% of ${g.totalLabel.toLowerCase()}</th><th>Overall P/L</th><th>P/L % of ${g.totalLabel.toLowerCase()}</th></tr></thead>
         <tbody>${rows.map(r => `<tr><td>${esc(r.a.entity)}</td><td class="num">${money(r.coins, 0)}</td>
