@@ -270,14 +270,15 @@ tbody tr.sel{background:#1d2633}
         <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
       </div>
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:12px">
-        <span class="muted" style="font-size:13px;font-weight:600">BTC price</span>
+        <span class="muted" style="font-size:13px;font-weight:600">BTC sell price</span>
         <input type="range" class="btcSlider" min="20000" max="250000" step="500" style="flex:1;min-width:220px;accent-color:var(--accent);padding:0;border:0;background:none">
         <b class="btcVal" style="font-size:18px;min-width:110px;text-align:right">–</b>
         <span class="muted btcNote" style="font-size:13px;min-width:170px"></span>
         <button type="button" class="small btcLive">Current price</button>
       </div>
       <div id="bmChart" style="margin-top:14px"></div>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are at the slider's BTC price (the live price until you move it) plus the buy fee. The slider is shared with the Strategy tab.</p>
+      <div id="bmBars" style="display:flex;flex-direction:column;gap:14px;margin-top:6px"></div>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are always at today's BTC price plus the buy fee. The slider sets the sell price: the dashed line, and the Before / After tax bars below. A bar goes green when its break-even is under the sell price. The slider is shared with the Strategy tab.</p>
     </section>
 
       <section class="panel">
@@ -618,9 +619,9 @@ function renderBuyMore() {
   const w = id => id === '__buy' ? 1 : one ? (id === one ? 1 : 0) : !sc.has(id) ? 0 : who ? A.accountById(id).owners[who] || 0 : 1;
   $('bmScope').textContent = '· ' + (one ? A.accountById(one).entity : who ? `${who}'s position` : scopeLabel());
   syncBtcSlider();
-  const price = stratPrice(coin);
+  const price = priceOf(coin), sell = stratPrice(coin);   // buys are always at today's price; the slider sets the sell price
   const feePct = Number($('bmFee').value) || 0, sf = fee();
-  $('bmPriceNote').textContent = price ? `BTC at ${money(price, 0)}${stratBtc != null ? ' (slider)' : ' (live)'}` : 'No live price yet';
+  $('bmPriceNote').textContent = price ? `Buy at today's ${money(price, 0)} · sell at ${money(sell, 0)}` : 'No live price yet';
   if (!(price > 0)) { $('bmChart').innerHTML = '<p class="muted">Waiting for the BTC price.</p>'; return; }
   const now = C.combine(byAcct, w)[coin], held = now?.qty || 0;
   const rows = [0, 1, 2, 3, 4, 5].map(n => {
@@ -628,7 +629,7 @@ function renderBuyMore() {
     const after = n ? C.combine(simulate('__buy', coin, spend, price, feePct).byAcct, w)[coin] : now;
     return { n, be: (after ? C.breakEven(after, sf).cashBreakEven : null) || 0 };
   });
-  $('bmChart').innerHTML = beChart(rows, price, held);
+  $('bmChart').innerHTML = beChart(rows, sell, held);
 }
 // Bar chart: all-cash break-even after buying 0–5 BTC, with a dashed line at the buy price.
 function beChart(rows, price, held) {
@@ -645,7 +646,7 @@ function beChart(rows, price, held) {
         <text x="${x + w / 2}" y="${H - B + 18}" text-anchor="middle" fill="currentColor" fill-opacity=".7" font-size="11">${r.n ? `BTC ${hb} + ${r.n}` : `Current BTC ${hb}`}</text>`; }).join('')}
     <line x1="${L}" x2="${W - R}" y1="${y(price)}" y2="${y(price)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
     <line x1="${W - R - 150}" x2="${W - R - 126}" y1="10" y2="10" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
-    <text x="${W - R - 120}" y="14" fill="var(--accent)">BTC price ${k(price)}</text>
+    <text x="${W - R - 120}" y="14" fill="var(--accent)">Sell price ${k(price)}</text>
   </svg>`;
 }
 $('bmFee').addEventListener('input', renderBuyMore);
@@ -735,6 +736,7 @@ function renderStrategy() {
   const sg = scopeGroups();
   const act = document.activeElement, keep = act && $('strategyCards').contains(act) && act.matches('input') ? { st: act.dataset.st, cash: act.dataset.cash, grp: act.dataset.grp, pos: act.selectionStart } : null;
   if (keep && !forceStrat) return;   // don't redraw under someone typing; it redraws on change
+  const bars = [];   // the Before / After tax bars, also shown under BTC break even on the Analysis tab
   $('strategyCards').innerHTML = groups.filter(g => sg.includes(g.id)).map(g => {
     const accts = A.ACCOUNTS.filter(a => a.group === g.id);
     const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}, stratPrice); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
@@ -797,6 +799,7 @@ function renderStrategy() {
         <div><span>Realised so far</span><b class="${cls(real)}">${total > 0 ? (real > 0 ? '+' : '') + P(share(real)) : '–'}</b><em>${money(real, 0)} locked in by sells</em>${buyLeft(real)}</div>
         <div><span>Reset (strategy only)</span><b>${total > 0 ? P(share(coins)) : '–'}</b><em>${money(coins, 0)} crypto held · losses ignored</em>${resetLeft()}</div>
       </div>
+      ${(bars.push(`<div style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:700">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span></div>${barBlock(pl, 'Before tax')}${barBlock(afterG(pl), g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`)}</div>`), '')}
       ${barBlock(pl, 'Before tax')}
       ${barBlock(afterG(pl), g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`)}
       <div class="verdict">${verdict}</div>
@@ -811,6 +814,7 @@ function renderStrategy() {
       </table></div>
     </section>`;
   }).join('');
+  $('bmBars').innerHTML = bars.join('');
 }
 $('strategyCards').addEventListener('change', e => {
   const id = e.target.dataset.cash; if (id == null) return;
