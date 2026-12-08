@@ -541,8 +541,9 @@ function render() {
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
   $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
   { const v = A.viewById(view), s = taxSplit(id => v.weight(A.accountById(id)));
-    $('tAfterTax').textContent = money(s.kept, 2); $('tAfterTax').className = 'value ' + cls(s.pl);
-    $('tAfterTaxSub').innerHTML = `kept in the entity: ${rateLabel(s)}` + (s.epic ? `<br>If EPiC profit is paid out (${payoutTax()}%): <b class="${cls(s.pl)}">${money(s.out, 0)}</b>` : ''); }
+    // Headline is the paid-out figure (EPiC profit reaching Brad and Rob); kept-in-the-entity is shown underneath.
+    $('tAfterTax').textContent = money(s.epic ? s.out : s.kept, 2); $('tAfterTax').className = 'value ' + cls(s.pl);
+    $('tAfterTaxSub').innerHTML = s.epic ? `if EPiC profit is paid out (${payoutTax()}%)<br>Kept in the entity (${rateLabel(s)}): <b class="${cls(s.pl)}">${money(s.kept, 0)}</b>` : `kept in the entity: ${rateLabel(s)}`; }
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
   renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades();
 }
