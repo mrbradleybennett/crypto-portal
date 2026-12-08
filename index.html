@@ -364,6 +364,8 @@ function scopeAccts() {
   if (view.startsWith('owner:')) return vis.filter(a => a.owners[view.slice(6)]);
   return vis;
 }
+// People to show: just the one picked under "Brad's / Rob's position", otherwise everyone with a share in view.
+const scopePeople = () => view.startsWith('owner:') ? [view.slice(6)] : A.PEOPLE.filter(p => scopeAccts().some(a => a.owners[p]));
 const scopeIds = () => new Set(scopeAccts().map(a => a.id));
 const scopeGroups = () => [...new Set(scopeAccts().map(a => a.group))];
 function scopeLabel() {
@@ -591,7 +593,7 @@ function renderSummary() {
 function renderPeople() {
   const sf = fee();
   const sc = scopeIds();
-  $('personCards').innerHTML = A.PEOPLE.filter(person => scopeAccts().some(a => a.owners[person])).map(person => {
+  $('personCards').innerHTML = scopePeople().map(person => {
     const pm = C.combine(byAcct, id => sc.has(id) ? A.accountById(id).owners[person] || 0 : 0), t = acctTotals(pm);
     const held = Object.values(pm).filter(p => p.qty > 1e-12).sort((x, y) => y.netInvested - x.netInvested);
     const from = scopeAccts().filter(a => a.owners[person]).map(a => `${esc(nice(a))} ${Math.round(a.owners[person] * 100)}%`).join(' · ');
@@ -639,7 +641,7 @@ function renderBuyMore() {
   const sc = scopeIds();
   const scopes = [
     { label: a.entity, w: id => id === acct ? 1 : 0 },
-    ...A.PEOPLE.filter(p => a.owners[p]).map(p => ({ label: `${p}'s position${scopeGroups().length === 1 ? ' in ' + (a.group === 'epic' ? 'EPiC' : 'Bennett') : ''} (${Math.round(a.owners[p] * 100)}% of this buy)`, w: id => sc.has(id) ? A.accountById(id).owners[p] || 0 : 0 })),
+    ...scopePeople().filter(p => a.owners[p]).map(p => ({ label: `${p}'s position${scopeGroups().length === 1 ? ' in ' + (a.group === 'epic' ? 'EPiC' : 'Bennett') : ''} (${Math.round(a.owners[p] * 100)}% of this buy)`, w: id => sc.has(id) ? A.accountById(id).owners[p] || 0 : 0 })),
     { label: scopeLabel(), w: id => sc.has(id) ? 1 : 0 },
   ];
   const beCell = v => v == null ? '–' : v === 0 ? 'In profit' : money(v, v < 10 ? 4 : 0);
@@ -816,7 +818,7 @@ function renderFY() {
   $('fyTable').innerHTML = `<thead><tr><th>Account</th>${fys.map(f => `<th>${f}</th>`).join('')}</tr></thead><tbody>`
     + per.map(({ a, fy }) => `<tr><td>${esc(a.entity)}</td>${fys.map(f => cell(fy[f] || 0)).join('')}</tr>`).join('')
     + `<tr style="font-weight:700"><td>${scopeLabel()}</td>${fys.map(f => cell(tot[f])).join('')}</tr>`
-    + A.PEOPLE.filter(p => scopeAccts().some(a => a.owners[p])).map(p => `<tr><td class="muted">${p}'s share</td>${fys.map(f => cell(share[p][f])).join('')}</tr>`).join('') + '</tbody>';
+    + scopePeople().map(p => `<tr><td class="muted">${p}'s share</td>${fys.map(f => cell(share[p][f])).join('')}</tr>`).join('') + '</tbody>';
 }
 $('sumCards').addEventListener('click', e => { const c = e.target.closest('[data-view]'); if (c) setView(c.dataset.view); });
 function renderAccounts() {
