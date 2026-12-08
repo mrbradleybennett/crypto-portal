@@ -727,11 +727,11 @@ function renderStrategy() {
     const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
     const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
     const share = v => total > 0 ? v / total : 0;
-    // Can buy = agreed % of the total, less this loss as a % of the total (a profit adds to it).
+    // Can buy = agreed % of the total, less crypto held at today's prices, less this loss (a profit adds to it).
     const buyLeft = v => {
       if (!(total > 0)) return '';
-      const leftPct = g.pct / 100 + share(v), left = total * leftPct;
-      return `<div class="canbuy ${left >= 0 ? 'up' : 'down'}">Can buy: ${g.pct}% ${v < 0 ? '−' : '+'} ${P(Math.abs(share(v)))} = <b>${left < 0 ? '−' : ''}${P(Math.abs(leftPct))}</b> · <b>${left < 0 ? '−' : ''}${money(Math.abs(left), 0)}</b></div>`;
+      const leftPct = g.pct / 100 - share(coins) + share(v), left = total * leftPct;
+      return `<div class="canbuy ${left >= 0 ? 'up' : 'down'}">Can buy: ${g.pct}% − ${P(share(coins))} held ${v < 0 ? '−' : '+'} ${P(Math.abs(share(v)))} ${v < 0 ? 'loss' : 'profit'} = <b>${left < 0 ? '−' : ''}${P(Math.abs(leftPct))}</b> · <b>${left < 0 ? '−' : ''}${money(Math.abs(left), 0)}</b></div>`;
     };
     const head = budget - inCrypto, headCommitted = budget - net, canBuy = budget - coins + pl;   // = agreed − crypto held − loss to date (= agreed − money committed)
     const verdict = total <= 0 ? 'Enter the total to see the split.'
