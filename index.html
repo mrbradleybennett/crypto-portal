@@ -172,6 +172,7 @@ tbody tr.sel{background:#1d2633}
     <nav class="tabbar" role="tablist" aria-label="Sections">
       <button role="tab" data-tab="strategy" aria-selected="true">Strategy</button>
       <button role="tab" data-tab="portfolio" aria-selected="false">Portfolio</button>
+      <button role="tab" data-tab="analysis" aria-selected="false">Analysis</button>
     </nav>
     <nav class="viewbar" id="viewbar" aria-label="Choose view"></nav>
     <section class="panel ticker-wrap">
@@ -196,22 +197,6 @@ tbody tr.sel{background:#1d2633}
     <section class="panel">
       <h2>Positions by person <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="personNote">EPiC accounts split 50/50 · Bennett accounts 100% Brad</span></h2>
       <div class="cards" id="personCards"></div>
-    </section>
-
-    <section class="panel" id="buyPanel">
-      <h2>Buy more at today's price <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="bmPriceNote"></span></h2>
-      <div class="form">
-        <label>Coin <select id="bmCoin"></select></label>
-        <label>Buy in account <select id="bmAcct"></select></label>
-        <label>Spend (AUD, incl. fee) <input id="bmSpend" type="number" step="any" min="0" value="50000"></label>
-        <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
-        <label>Price <input id="bmPrice" type="number" step="any" min="0" placeholder="today's price"></label>
-      </div>
-      <div class="chips" id="bmChips"><button data-amt="0">$0</button><button data-amt="10000">$10k</button><button data-amt="25000">$25k</button><button data-amt="50000">$50k</button><button data-amt="100000">$100k</button><button data-amt="250000">$250k</button></div>
-      <div class="tablewrap" style="margin-top:12px"><table id="bmTable"></table></div>
-      <h2 style="margin-top:18px;font-size:14px">Different amounts, same account <span class="muted" style="font-weight:400" id="bmSensName"></span></h2>
-      <div class="tablewrap"><table id="bmSens"></table></div>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash break-even = the price where selling everything gets back every dollar put into the coin, including losses on earlier sells. Uses the sell fee % at the top. Price defaults to the live price, or type one in.</p>
     </section>
 
     <section class="panel">
@@ -240,7 +225,60 @@ tbody tr.sel{background:#1d2633}
         <tbody id="posBody"></tbody>
       </table></div>
       <p class="muted" id="posEmpty" style="margin:12px 0 0">No trades yet. Add your first one below, or import a CSV from your exchange.</p>
-      <p class="muted" style="font-size:12px;margin:10px 0 0"><b>Cost break-even</b> = the sell price that covers what the coins you hold now cost. <b>All cash back</b> = the sell price that returns every dollar you've put into that coin, including losses already taken on earlier sells. Click a coin to run what-ifs. Type a price to override the live one.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0"><b>Cost break-even</b> = the sell price that covers what the coins you hold now cost. <b>All cash back</b> = the sell price that returns every dollar you've put into that coin, including losses already taken on earlier sells. Click a coin to run what-ifs on the Analysis tab. Type a price to override the live one.</p>
+    </section>
+
+    <section class="panel edit-only">
+      <h2 id="tradeHead">Add a trade</h2>
+      <form class="form" id="tradeForm" autocomplete="off">
+        <label>Account <select name="account" required></select></label>
+        <label>Date <input name="date" type="date" required></label>
+        <label>Coin <input name="coin" placeholder="BTC" required list="coinList" style="text-transform:uppercase"></label>
+        <label>Buy / sell <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
+        <label>Quantity <input name="qty" type="number" step="any" min="0" required></label>
+        <label>Price per coin <input name="price" type="number" step="any" min="0" required></label>
+        <label>Fee ($) <input name="fee" type="number" step="any" min="0" value="0"></label>
+        <label>Exchange <input name="exchange" placeholder="optional" list="exList"></label>
+        <label class="wide">Notes <input name="notes" placeholder="optional"></label>
+        <div style="display:flex;gap:8px"><button class="primary" type="submit" id="saveBtn">Add trade</button><button type="button" class="ghost" id="cancelEdit" hidden>Cancel</button></div>
+      </form>
+      <datalist id="coinList"></datalist><datalist id="exList"></datalist>
+      <p class="muted" id="formTotal" style="font-size:13px;margin:8px 0 0"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Trades <span class="spacer"></span>
+        <select id="filter" class="small"><option value="">All coins</option></select>
+        <select id="importAcct" class="small" title="Account the imported trades belong to"></select>
+        <label class="small" style="font-weight:600;font-size:13px"><span class="sr">Import CSV</span>
+          <button type="button" class="small" id="importBtn">Import CSV</button>
+          <input type="file" id="importFile" accept=".csv,text/csv" multiple hidden></label>
+        <button class="small" id="exportBtn">Export CSV</button>
+      </h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Date</th><th class="left">Account</th><th class="left">Coin</th><th class="left">Side</th><th>Qty</th><th>Price</th><th>Fee</th><th>Total</th><th class="left">Exchange</th><th class="left">Notes</th><th></th></tr></thead>
+        <tbody id="tradeBody"></tbody>
+      </table></div>
+      <button class="small ghost" id="moreTrades" hidden style="margin-top:10px"></button>
+      <p class="warn" id="warnings"></p>
+    </section>
+    </div>
+
+    <div id="tabAnalysis" class="tabpane" hidden>
+    <section class="panel" id="buyPanel">
+      <h2>Buy more at today's price <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="bmPriceNote"></span></h2>
+      <div class="form">
+        <label>Coin <select id="bmCoin"></select></label>
+        <label>Buy in account <select id="bmAcct"></select></label>
+        <label>Spend (AUD, incl. fee) <input id="bmSpend" type="number" step="any" min="0" value="50000"></label>
+        <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
+        <label>Price <input id="bmPrice" type="number" step="any" min="0" placeholder="today's price"></label>
+      </div>
+      <div class="chips" id="bmChips"><button data-amt="0">$0</button><button data-amt="10000">$10k</button><button data-amt="25000">$25k</button><button data-amt="50000">$50k</button><button data-amt="100000">$100k</button><button data-amt="250000">$250k</button></div>
+      <div class="tablewrap" style="margin-top:12px"><table id="bmTable"></table></div>
+      <h2 style="margin-top:18px;font-size:14px">Different amounts, same account <span class="muted" style="font-weight:400" id="bmSensName"></span></h2>
+      <div class="tablewrap"><table id="bmSens"></table></div>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash break-even = the price where selling everything gets back every dollar put into the coin, including losses on earlier sells. Uses the sell fee % at the top. Price defaults to the live price, or type one in.</p>
     </section>
 
     <div class="grid2">
@@ -281,41 +319,6 @@ tbody tr.sel{background:#1d2633}
         <p class="muted" style="font-size:12px;margin:10px 0 0">Answers are generated from your trade data for your own analysis. They aren't financial advice.</p>
       </section>
     </div>
-
-    <section class="panel edit-only">
-      <h2 id="tradeHead">Add a trade</h2>
-      <form class="form" id="tradeForm" autocomplete="off">
-        <label>Account <select name="account" required></select></label>
-        <label>Date <input name="date" type="date" required></label>
-        <label>Coin <input name="coin" placeholder="BTC" required list="coinList" style="text-transform:uppercase"></label>
-        <label>Buy / sell <select name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
-        <label>Quantity <input name="qty" type="number" step="any" min="0" required></label>
-        <label>Price per coin <input name="price" type="number" step="any" min="0" required></label>
-        <label>Fee ($) <input name="fee" type="number" step="any" min="0" value="0"></label>
-        <label>Exchange <input name="exchange" placeholder="optional" list="exList"></label>
-        <label class="wide">Notes <input name="notes" placeholder="optional"></label>
-        <div style="display:flex;gap:8px"><button class="primary" type="submit" id="saveBtn">Add trade</button><button type="button" class="ghost" id="cancelEdit" hidden>Cancel</button></div>
-      </form>
-      <datalist id="coinList"></datalist><datalist id="exList"></datalist>
-      <p class="muted" id="formTotal" style="font-size:13px;margin:8px 0 0"></p>
-    </section>
-
-    <section class="panel">
-      <h2>Trades <span class="spacer"></span>
-        <select id="filter" class="small"><option value="">All coins</option></select>
-        <select id="importAcct" class="small" title="Account the imported trades belong to"></select>
-        <label class="small" style="font-weight:600;font-size:13px"><span class="sr">Import CSV</span>
-          <button type="button" class="small" id="importBtn">Import CSV</button>
-          <input type="file" id="importFile" accept=".csv,text/csv" multiple hidden></label>
-        <button class="small" id="exportBtn">Export CSV</button>
-      </h2>
-      <div class="tablewrap"><table>
-        <thead><tr><th>Date</th><th class="left">Account</th><th class="left">Coin</th><th class="left">Side</th><th>Qty</th><th>Price</th><th>Fee</th><th>Total</th><th class="left">Exchange</th><th class="left">Notes</th><th></th></tr></thead>
-        <tbody id="tradeBody"></tbody>
-      </table></div>
-      <button class="small ghost" id="moreTrades" hidden style="margin-top:10px"></button>
-      <p class="warn" id="warnings"></p>
-    </section>
     </div>
 
     <div id="tabStrategy" class="tabpane" hidden>
@@ -832,7 +835,7 @@ document.querySelector('.tabbar').addEventListener('click', e => {
 function showTab(t) {
   save('tab', t);
   document.querySelectorAll('.tabbar [data-tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === t)));
-  $('tabPortfolio').hidden = t !== 'portfolio'; $('tabStrategy').hidden = t !== 'strategy';
+  $('tabPortfolio').hidden = t !== 'portfolio'; $('tabStrategy').hidden = t !== 'strategy'; $('tabAnalysis').hidden = t !== 'analysis';
 }
 showTab(load('tab', 'strategy'));
 fillStrategyInputs();
@@ -891,6 +894,7 @@ $('posBody').addEventListener('click', e => {
   if (e.target.matches('input')) return;
   const tr = e.target.closest('tr[data-coin]'); if (!tr) return;
   selected = tr.dataset.coin; $('wCoin').value = selected; $('wPrice').value = ''; render();
+  showTab('analysis'); $('wCoin').closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('posBody').addEventListener('change', e => {
   const c = e.target.dataset.price; if (!c) return;
