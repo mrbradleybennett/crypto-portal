@@ -278,7 +278,7 @@ tbody tr.sel{background:#1d2633}
       </div>
       <div id="bmChart" style="margin-top:14px"></div>
       <div id="bmBars" style="display:flex;flex-direction:column;gap:14px;margin-top:6px"></div>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are always at today's BTC price plus the buy fee. The slider sets the sell price: the dashed line, and the Before / After tax bars below. A bar goes green when its break-even is under the sell price. The slider is shared with the Strategy tab.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are always at today's BTC price plus the buy fee. The slider sets the sell price: the dashed line, and the Before / After tax bars below. A bar goes green when its break-even is under the sell price. Click a bar to show that buy in the Before / After tax bars (bought in the account picked at the top, or the one with the most AUD cash). The slider is shared with the Strategy tab.</p>
     </section>
 
       <section class="panel">
@@ -612,6 +612,20 @@ function simulate(acct, coin, spend, price, feePct) {
   const extra = { account: acct, coin, side: 'buy', qty: q, price, fee: spend - q * price, date: '9999-12-31', coinId: '' };
   return { qty: q, byAcct: C.positionsByAccount([...trades, extra]) };
 }
+// Bar picked on the break-even chart (0–5 BTC bought at today's price); the Before / After tax bars below show it.
+let bmSel = 0;
+// Account the extra BTC is bought in: the one picked at the top, otherwise the account in view holding the most AUD cash.
+function bmBuyAcct() {
+  if (view.startsWith('acct:') && view.length > 5) return view.slice(5);
+  const sa = scopeAccts(); if (!sa.length) return null;
+  return [...sa].sort((a, b) => (Number(strat.cash?.[b.id]) || 0) - (Number(strat.cash?.[a.id]) || 0))[0].id;
+}
+function bmBuy() {
+  const price = priceOf('BTC'), acct = bmBuyAcct();
+  if (!bmSel || !(price > 0) || !acct) return null;
+  const feePct = Number($('bmFee').value) || 0;
+  return { n: bmSel, acct, price, feePct, spend: bmSel * price * (1 + feePct / 100) };
+}
 function renderBuyMore() {
   const coin = 'BTC';
   // Follows the buttons at the top: one account, EPiC/Bennett/all combined, or a person's share.
@@ -629,10 +643,10 @@ function renderBuyMore() {
     const after = n ? C.combine(simulate('__buy', coin, spend, price, feePct).byAcct, w)[coin] : now;
     return { n, be: (after ? C.breakEven(after, sf).cashBreakEven : null) || 0 };
   });
-  $('bmChart').innerHTML = beChart(rows, sell, held);
+  $('bmChart').innerHTML = beChart(rows, sell, held, bmSel);
 }
 // Bar chart: all-cash break-even after buying 0–5 BTC, with a dashed line at the buy price.
-function beChart(rows, price, held) {
+function beChart(rows, price, held, sel = 0) {
   const hb = +held.toFixed(2);
   const W = 640, H = 240, L = 70, R = 16, T = 26, B = 34, top = Math.max(price, ...rows.map(r => r.be)) * 1.08;
   const y = v => T + (H - T - B) * (1 - v / top), bw = (W - L - R) / rows.length;
@@ -641,15 +655,20 @@ function beChart(rows, price, held) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="All-cash break-even after buying 0 to 5 BTC" style="max-width:760px;display:block;font:12px system-ui,sans-serif">
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" fill="currentColor" fill-opacity=".6">${k(t)}</text>`).join('')}
     ${rows.map((r, i) => { const x = L + i * bw + bw * .18, w = bw * .64, h = y(0) - y(r.be);
-      return `<rect x="${x}" y="${y(r.be)}" width="${w}" height="${Math.max(0, h)}" rx="3" fill="${r.be > price ? 'var(--down)' : 'var(--up)'}" fill-opacity="${i ? .85 : .5}"><title>Buy ${r.n} BTC: break-even ${money(r.be, 0)}</title></rect>
-        <text x="${x + w / 2}" y="${y(r.be) - 6}" text-anchor="middle" fill="currentColor">${r.be ? k(r.be) : 'In profit'}</text>
-        <text x="${x + w / 2}" y="${H - B + 18}" text-anchor="middle" fill="currentColor" fill-opacity=".7" font-size="11">${r.n ? `BTC ${hb} + ${r.n}` : `Current BTC ${hb}`}</text>`; }).join('')}
+      return `<rect data-n="${r.n}" x="${L + i * bw}" y="${T - 20}" width="${bw}" height="${H - T + 20}" fill="${r.n === sel ? 'currentColor' : 'transparent'}" fill-opacity="${r.n === sel ? .07 : 0}" rx="6" style="cursor:pointer"/>
+        <rect data-n="${r.n}" x="${x}" y="${y(r.be)}" width="${w}" height="${Math.max(0, h)}" rx="3" fill="${r.be > price ? 'var(--down)' : 'var(--up)'}" fill-opacity="${i ? .85 : .5}" stroke="${r.n === sel ? 'currentColor' : 'none'}" stroke-width="2" style="cursor:pointer"><title>Buy ${r.n} BTC: break-even ${money(r.be, 0)}</title></rect>
+        <text x="${x + w / 2}" y="${y(r.be) - 6}" text-anchor="middle" fill="currentColor" style="pointer-events:none">${r.be ? k(r.be) : 'In profit'}</text>
+        <text x="${x + w / 2}" y="${H - B + 18}" text-anchor="middle" fill="currentColor" fill-opacity="${r.n === sel ? 1 : .7}" font-weight="${r.n === sel ? 700 : 400}" font-size="11" style="pointer-events:none">${r.n ? `BTC ${hb} + ${r.n}` : `Current BTC ${hb}`}</text>`; }).join('')}
     <line x1="${L}" x2="${W - R}" y1="${y(price)}" y2="${y(price)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
     <line x1="${W - R - 150}" x2="${W - R - 126}" y1="10" y2="10" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="${W - R - 120}" y="14" fill="var(--accent)">Sell price ${k(price)}</text>
   </svg>`;
 }
-$('bmFee').addEventListener('input', renderBuyMore);
+$('bmFee').addEventListener('input', () => { renderBuyMore(); forceStrat = true; renderStrategy(); forceStrat = false; });
+$('bmChart').addEventListener('click', e => {
+  const n = e.target.closest('[data-n]')?.dataset.n; if (n == null) return;
+  bmSel = Number(n); renderBuyMore(); forceStrat = true; renderStrategy(); forceStrat = false;
+});
 // ---------- strategy settings (saved in Firestore settings/strategy) ----------
 // Tax: EPiC profit is taxed at the company rate while it stays in EPiC (epicTax), and topped up to the
 // personal top rate when paid out (payoutTax). Bennett uses benTax.
@@ -739,13 +758,23 @@ function renderStrategy() {
   const bars = [];   // the Before / After tax bars, also shown under BTC break even on the Analysis tab
   $('strategyCards').innerHTML = groups.filter(g => sg.includes(g.id)).map(g => {
     const accts = A.ACCOUNTS.filter(a => a.group === g.id);
-    const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}, stratPrice); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
-    const sum = k => rows.reduce((x, r) => x + r[k], 0);
-    const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
-    const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
+    const total = g.total || 0, budget = total * g.pct / 100;
+    // ex = an extra BTC buy at today's price (from the break-even chart): adds the coins, takes the cost out of that account's AUD cash.
+    const fig = ex => {
+      const rows = accts.map(a => {
+        let pm = byAcct[a.id] || {}, cash = Number(strat.cash?.[a.id]) || 0;
+        if (ex && ex.acct === a.id) { pm = simulate(a.id, 'BTC', ex.spend, ex.price, ex.feePct).byAcct[a.id] || {}; cash = Math.max(0, cash - ex.spend); }
+        const t = acctTotals(pm, stratPrice); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash };
+      });
+      const sum = k => rows.reduce((x, r) => x + r[k], 0);
+      const coins = sum('coins'), cash = sum('cash');
+      return { rows, coins, cash, net: sum('net'), pl: sum('pl'), real: sum('real'), inCrypto: coins + cash, outside: Math.max(0, total - coins - cash),
+        keptPL: rows.reduce((x, r) => x + r.pl * (1 - keptRate(r.a.id) / 100), 0) };
+    };
+    const F = fig(null), { rows, coins, cash, net, pl, real, inCrypto, outside, keptPL } = F;
     const share = v => total > 0 ? v / total : 0;
-    const keptPL = rows.reduce((x, r) => x + r.pl * (1 - keptRate(r.a.id) / 100), 0), afterG = () => keptPL, afterOut = v => v * (1 - payoutTax() / 100);
-    const barBlock = (v, label) => `<div class="barblock"><div class="barlabel">${label}</div>
+    const afterG = () => keptPL, afterOut = v => v * (1 - payoutTax() / 100);
+    const barBlock = (v, label, f = F) => { const { coins, cash, outside } = f; return `<div class="barblock"><div class="barlabel">${label}</div>
       <div class="stack" title="Share of ${g.totalLabel.toLowerCase()}">
         <div class="s-coins" style="width:${Math.min(100, share(coins) * 100)}%"></div>
         ${v ? `<div class="${v < 0 ? 's-loss' : 's-gain'}" style="width:${Math.min(100, share(Math.abs(v)) * 100)}%" title="${v < 0 ? 'Loss' : 'Profit'} ${P(share(Math.abs(v)))} · ${money(Math.abs(v), 0)}"></div>` : ''}
@@ -759,7 +788,7 @@ function renderStrategy() {
         <span><i style="background:var(--blue)"></i>AUD cash in CoinSpot ${P(share(cash))} · ${money(cash, 0)}</span>
         <span><i style="background:#2a3441"></i>Rest of ${g.totalLabel.toLowerCase()} ${P(share(outside))} · ${money(outside, 0)}</span>
         <span><i style="background:var(--ink);width:3px"></i>Agreed ${g.pct}%</span>
-      </div></div>`;
+      </div></div>`; };
     // Can buy = agreed % of the total, less crypto held at today's prices, less this loss (a profit adds to it).
     const buyLeft = v => {
       if (!(total > 0)) return '';
@@ -799,7 +828,9 @@ function renderStrategy() {
         <div><span>Realised so far</span><b class="${cls(real)}">${total > 0 ? (real > 0 ? '+' : '') + P(share(real)) : '–'}</b><em>${money(real, 0)} locked in by sells</em>${buyLeft(real)}</div>
         <div><span>Reset (strategy only)</span><b>${total > 0 ? P(share(coins)) : '–'}</b><em>${money(coins, 0)} crypto held · losses ignored</em>${resetLeft()}</div>
       </div>
-      ${(bars.push(`<div style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:700">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span></div>${barBlock(pl, 'Before tax')}${barBlock(afterG(pl), g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`)}</div>`), '')}
+      ${(() => { const ex = bmBuy(), use = ex && accts.some(a => a.id === ex.acct) ? ex : null, FA = use ? fig(use) : F;
+        const note = use ? `<span class="muted" style="font-weight:400;font-size:13px">· with +${use.n} BTC bought at today's ${money(use.price, 0)} in ${esc(A.accountById(use.acct).entity)} (${money(use.spend, 0)})</span>` : '';
+        bars.push(`<div style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:700">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span> ${note}</div>${barBlock(FA.pl, 'Before tax', FA)}${barBlock(FA.keptPL, g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`, FA)}</div>`); return ''; })()}
       ${barBlock(pl, 'Before tax')}
       ${barBlock(afterG(pl), g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`)}
       <div class="verdict">${verdict}</div>
