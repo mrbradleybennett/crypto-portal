@@ -149,6 +149,7 @@ tbody tr.sel{background:#1d2633}
       <label>Currency <select id="currency"><option>AUD</option><option>USD</option><option>EUR</option><option>GBP</option><option>NZD</option></select></label>
       <label title="Fee you'd pay to sell, used in every break-even">Sell fee % <input id="feeRate" type="number" step="0.01" min="0" value="0.5"></label>
       <button class="small ghost" id="refresh">↻ Prices</button>
+      <button class="small ghost" id="previewRob" hidden title="See the portal the way Rob sees it">👁 View as Rob</button>
       <span id="who"></span>
       <button class="small ghost" id="signout">Sign out</button>
     </div>
@@ -167,6 +168,10 @@ tbody tr.sel{background:#1d2633}
     <div class="panel"><h2>Almost there</h2><p class="muted">Add your Firebase settings to <code>firebase-config.js</code> (see README), then reload.</p></div>
   </section>
 
+  <div id="previewBar" hidden style="background:var(--accent);color:#111;padding:8px 16px;display:flex;gap:12px;align-items:center;justify-content:center;font-weight:600;font-size:14px">
+    <span>Previewing as Rob: EPiC accounts only, read-only. Nothing you see here can be changed.</span>
+    <button class="small" id="previewExit" style="background:#111;color:#fff;border-color:#111">Back to my view</button>
+  </div>
   <main id="app" hidden style="display:flex;flex-direction:column;gap:18px">
     <nav class="tabbar" role="tablist" aria-label="Sections">
       <button role="tab" data-tab="strategy" aria-selected="true">Strategy</button>
@@ -402,6 +407,23 @@ const priceOf = coin => manual[coin] > 0 ? manual[coin] : live[coin];
 let stratBtc = null;
 const stratPrice = c => c === 'BTC' && stratBtc > 0 ? stratBtc : priceOf(c);
 
+// ---------- preview as Rob (Brad only; display only, the Firestore rules still decide what Rob can really read) ----------
+let realAccess = access, previewing = false, allTrades = [], viewBeforePreview = null;
+function applyAccessToTrades() {
+  const ids = new Set(visibleAccts().map(a => a.id));
+  trades = access.groups.length === 2 ? allTrades : allTrades.filter(t => ids.has(t.account));
+}
+function setPreview(on) {
+  previewing = on;
+  access = on ? A.userAccess('rob@epicagile.com.au') : realAccess;
+  if (on) viewBeforePreview = view; else if (viewBeforePreview) { view = viewBeforePreview; viewBeforePreview = null; }
+  $('previewBar').hidden = !on; $('previewRob').hidden = on;
+  $('who').textContent = on ? 'rob@epicagile.com.au (preview)' : auth.currentUser?.email || '';
+  buildPickers(); applyAccessToTrades(); forceStrat = true; recompute(); forceStrat = false;
+}
+$('previewRob').onclick = () => { setPreview(true); window.scrollTo({ top: 0 }); };
+$('previewExit').onclick = () => setPreview(false);
+
 // ---------- auth ----------
 $('signinBtn').onclick = async () => {
   $('signinMsg').textContent = '';
@@ -415,7 +437,8 @@ onAuthStateChanged(auth, user => {
   $('signin').hidden = !!user; $('app').hidden = !user; $('settings').hidden = !user;
   if (!user) { trades = []; return; }
   $('who').textContent = user.email;
-  access = A.userAccess(user.email);
+  access = realAccess = A.userAccess(user.email); previewing = false;
+  $('previewRob').hidden = !(access.canEdit && access.groups.length === 2); $('previewBar').hidden = true;
   if (!access.groups.length) {
     $('app').hidden = true; $('settings').hidden = false; $('signin').hidden = false;
     $('signinMsg').innerHTML = `You're signed in as <b>${esc(user.email)}</b>, which doesn't have access to this portal. Click <b>Sign out</b> (top right), then sign in again and choose an account that does.`;
@@ -426,8 +449,8 @@ onAuthStateChanged(auth, user => {
   const ids = visibleAccts().map(a => a.id);
   const q = access.groups.length === 2 ? collection(db, 'trades') : query(collection(db, 'trades'), where('account', 'in', ids));
   unsub = onSnapshot(q, snap => {
-    trades = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    recompute();
+    allTrades = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    applyAccessToTrades(); recompute();
   }, err => {
     $('app').hidden = true; $('signin').hidden = false;
     $('signinMsg').textContent = err.code === 'permission-denied'
