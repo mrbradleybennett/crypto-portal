@@ -185,7 +185,7 @@ tbody tr.sel{background:#1d2633}
       <button class="primary" id="emptyImport">Import CoinSpot CSV files</button>
       <p class="warn" id="importMsg" style="margin:12px 0 0"></p>
     </section>
-    <div class="tiles">
+    <div class="tiles" id="summaryTiles">
       <div class="tile"><div class="label">Portfolio value</div><div class="value" id="tValue">–</div><div class="sub">after sell fees</div></div>
       <div class="tile"><div class="label">Cash still in</div><div class="value" id="tNet">–</div><div class="sub">bought minus sold</div></div>
       <div class="tile"><div class="label">Overall profit / loss</div><div class="value" id="tTotal">–</div><div class="sub" id="tTotalPct"></div></div>
@@ -829,6 +829,9 @@ function showTab(t) {
   save('tab', t);
   document.querySelectorAll('.tabbar [data-tab]').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === t)));
   $('tabPortfolio').hidden = t !== 'portfolio'; $('tabStrategy').hidden = t !== 'strategy'; $('tabAnalysis').hidden = t !== 'analysis';
+  // The portfolio summary tiles show on both Portfolio and Analysis (above Buy BTC): move the one copy to whichever is open.
+  if (t === 'analysis') $('tabAnalysis').prepend($('summaryTiles'));
+  else if (t === 'portfolio') $('emptyState').after($('summaryTiles'));
 }
 showTab(load('tab', 'strategy'));
 fillStrategyInputs();
