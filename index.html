@@ -316,6 +316,14 @@ tbody tr.sel{background:#1d2633}
 
     <div id="tabStrategy" class="tabpane" hidden>
       <p class="muted" style="font-size:12px;margin:0">Bank and equity totals include what's in the crypto accounts. Enter the AUD cash in each CoinSpot account in the tables: CoinSpot's order history has no deposits or withdrawals, so the portal can't work it out. <span id="stSaved"></span></p>
+      <section class="panel" id="stBtcPanel">
+        <h2 style="margin-bottom:8px">BTC price <span class="spacer"></span><button type="button" class="small" id="stBtcLive">Current price</button></h2>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          <input type="range" id="stBtc" min="20000" max="250000" step="500" style="flex:1;min-width:220px;accent-color:var(--accent);padding:0;border:0;background:none">
+          <b id="stBtcVal" style="font-size:18px;min-width:110px;text-align:right">–</b>
+          <span class="muted" id="stBtcNote" style="font-size:13px;min-width:170px"></span>
+        </div>
+      </section>
       <div id="strategyCards" style="display:grid;grid-template-columns:1fr;gap:18px"></div>
     </div>
   </main>
@@ -390,7 +398,7 @@ function buildPickers() {
   $('view').value = view;
   scopePickers();
   document.body.classList.toggle('readonly', !access.canEdit);
-  document.querySelectorAll('#tabStrategy input').forEach(i => i.disabled = !access.canEdit);
+  document.querySelectorAll('#tabStrategy input:not(#stBtc)').forEach(i => i.disabled = !access.canEdit);
 }
 const settings = { currency: load('currency', 'AUD'), feeRate: load('feeRate', 0.5) };
 $('currency').value = settings.currency; $('feeRate').value = settings.feeRate;
@@ -408,6 +416,9 @@ const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : '';
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg) { $('toast').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').textContent = '', 3500); }
 const priceOf = coin => manual[coin] > 0 ? manual[coin] : live[coin];
+// Strategy-only BTC price: the slider overrides BTC on this tab; null = follow the live price.
+let stratBtc = null;
+const stratPrice = c => c === 'BTC' && stratBtc > 0 ? stratBtc : priceOf(c);
 
 // ---------- auth ----------
 $('signinBtn').onclick = async () => {
@@ -557,10 +568,10 @@ function render() {
   renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
 }
 
-function acctTotals(posMap) {
+function acctTotals(posMap, priceFn = priceOf) {
   const sf = fee(); let net = 0, value = 0, total = 0, real = 0;
   for (const p of Object.values(posMap)) {
-    const px = priceOf(p.coin), u = C.unrealized(p, px, sf);
+    const px = priceFn(p.coin), u = C.unrealized(p, px, sf);
     net += p.netInvested; real += p.realized; value += u.value; total += px > 0 || !p.qty ? u.total : 0;
   }
   return { net, value, total, real };
@@ -721,9 +732,21 @@ $('strategyCards').addEventListener('input', e => {
   strat[k] = Number(e.target.value) || 0; saveStrategy();
 });
 let forceStrat = false;
+function syncBtcSlider() {
+  const live_ = priceOf('BTC') || 0, sl = $('stBtc');
+  sl.max = String(Math.max(250000, Math.ceil(live_ * 2 / 10000) * 10000));
+  const v = stratBtc ?? live_;
+  if (document.activeElement !== sl) sl.value = String(v);
+  $('stBtcVal').textContent = v ? money(v, 0) : '–';
+  $('stBtcNote').textContent = stratBtc == null ? 'Live price' : live_ ? `${stratBtc >= live_ ? '+' : ''}${((stratBtc / live_ - 1) * 100).toFixed(1)}% vs live ${money(live_, 0)}` : 'Your price';
+  $('stBtcLive').disabled = stratBtc == null;
+}
+$('stBtc').addEventListener('input', e => { stratBtc = Number(e.target.value); forceStrat = true; renderStrategy(); forceStrat = false; });
+$('stBtcLive').addEventListener('click', () => { stratBtc = null; forceStrat = true; renderStrategy(); forceStrat = false; });
 $('strategyCards').addEventListener('change', e => { if (e.target.dataset.st || e.target.dataset.cash) { forceStrat = true; render(); forceStrat = false; } });
 
 function renderStrategy() {
+  syncBtcSlider();
   const groups = [
     { id: 'epic', name: 'EPiC', totalLabel: 'Bank', total: strat.epicTotal, pct: strat.epicPct, tax: epicTax(), taxKey: 'epicTax', owners: 'Brad 50% · Rob 50%' },
     { id: 'bennett', name: 'Bennett', totalLabel: 'Equity', total: strat.benTotal, pct: strat.benPct, tax: benTax(), taxKey: 'benTax', owners: 'Brad 100%' },
@@ -734,7 +757,7 @@ function renderStrategy() {
   if (keep && !forceStrat) return;   // don't redraw under someone typing; it redraws on change
   $('strategyCards').innerHTML = groups.filter(g => sg.includes(g.id)).map(g => {
     const accts = A.ACCOUNTS.filter(a => a.group === g.id);
-    const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
+    const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}, stratPrice); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
     const sum = k => rows.reduce((x, r) => x + r[k], 0);
     const coins = sum('coins'), cash = sum('cash'), net = sum('net'), pl = sum('pl'), real = sum('real');
     const inCrypto = coins + cash, total = g.total || 0, budget = total * g.pct / 100, outside = Math.max(0, total - inCrypto);
