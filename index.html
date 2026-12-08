@@ -648,10 +648,11 @@ function renderBuyMore() {
       return `<tr><td class="num">${qty(+held.toFixed(6))}</td><td class="num">${n}${n ? ` <span class="muted">(${money(spend, 0)})</span>` : ''}</td>
         <td class="num">${beCell(b0)}</td><td class="num ${b0 && b1 ? cls(b0 - b1) : ''}"><b>${beCell(b1)}</b></td></tr>`;
     }).join('') + '</tbody>';
-  $('bmChart').innerHTML = beChart(rows, price);
+  $('bmChart').innerHTML = beChart(rows, price, held);
 }
 // Bar chart: all-cash break-even after buying 0–5 BTC, with a dashed line at the buy price.
-function beChart(rows, price) {
+function beChart(rows, price, held) {
+  const hb = +held.toFixed(2);
   const W = 640, H = 240, L = 70, R = 16, T = 26, B = 34, top = Math.max(price, ...rows.map(r => r.be)) * 1.08;
   const y = v => T + (H - T - B) * (1 - v / top), bw = (W - L - R) / rows.length;
   const ticks = [0, .25, .5, .75, 1].map(f => top * f);
@@ -661,7 +662,7 @@ function beChart(rows, price) {
     ${rows.map((r, i) => { const x = L + i * bw + bw * .18, w = bw * .64, h = y(0) - y(r.be);
       return `<rect x="${x}" y="${y(r.be)}" width="${w}" height="${Math.max(0, h)}" rx="3" fill="${r.be > price ? 'var(--down)' : 'var(--up)'}" fill-opacity="${i ? .85 : .5}"><title>Buy ${r.n} BTC: break-even ${money(r.be, 0)}</title></rect>
         <text x="${x + w / 2}" y="${y(r.be) - 6}" text-anchor="middle" fill="currentColor">${r.be ? k(r.be) : 'In profit'}</text>
-        <text x="${x + w / 2}" y="${H - B + 18}" text-anchor="middle" fill="currentColor" fill-opacity=".7">Buy ${r.n}</text>`; }).join('')}
+        <text x="${x + w / 2}" y="${H - B + 18}" text-anchor="middle" fill="currentColor" fill-opacity=".7" font-size="11">${r.n ? `BTC ${hb} + ${r.n}` : `Current BTC ${hb}`}</text>`; }).join('')}
     <line x1="${L}" x2="${W - R}" y1="${y(price)}" y2="${y(price)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
     <line x1="${W - R - 150}" x2="${W - R - 126}" y1="10" y2="10" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
     <text x="${W - R - 120}" y="14" fill="var(--accent)">BTC price ${k(price)}</text>
