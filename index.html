@@ -860,9 +860,9 @@ function renderStrategy() {
       </div>
       ${(() => { const ex = bmBuy(), use = ex && accts.some(a => a.id === ex.acct) ? ex : null, FA = use ? fig(use) : F;
         const note = use ? `<span class="muted" style="font-weight:400;font-size:13px">· with +${use.n} BTC bought at today's ${money(use.price, 0)} in ${esc(A.accountById(use.acct).entity)} (${money(use.spend, 0)})</span>` : '';
-        bars.push(`<div style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:700">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span> ${note}</div>${barBlock(FA.pl, 'Before tax', FA)}${barBlock(FA.keptPL, g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`, FA)}</div>`); return ''; })()}
+        bars.push(`<div style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:700">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span> ${note}</div>${barBlock(FA.pl, 'Before tax', FA)}${g.id === 'epic' ? barBlock(afterOut(FA.pl), `After tax, if paid out (${payoutTax()}%)`, FA) : barBlock(FA.keptPL, `After tax (${g.tax}%)`, FA)}</div>`); return ''; })()}
       ${barBlock(pl, 'Before tax')}
-      ${barBlock(afterG(pl), g.id === 'epic' ? `After tax, kept in EPiC (CS ${g.tax}% · IP ${ipTax()}%)` : `After tax (${g.tax}%)`)}
+      ${g.id === 'epic' ? barBlock(afterOut(pl), `After tax, if paid out (${payoutTax()}%)`) : barBlock(afterG(pl), `After tax (${g.tax}%)`)}
       <div class="verdict">${verdict}</div>
       ${g.id === 'epic' ? `<p class="muted" style="font-size:12px;margin:0">Kept in EPiC uses each entity's own rate (EPiC CS and EPiC IP are set separately above). Paid out is the total once profit reaches Brad and Rob at the top personal rate.</p>` : ''}
       <div class="tablewrap"><table>
