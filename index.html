@@ -265,15 +265,14 @@ tbody tr.sel{background:#1d2633}
 
     <div id="tabAnalysis" class="tabpane" hidden>
     <section class="panel" id="buyPanel">
-      <h2>BTC break even <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="bmPriceNote"></span></h2>
+      <h2>BTC break even <span class="muted" id="bmScope" style="font-weight:500;font-size:13px"></span><span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="bmPriceNote"></span></h2>
       <div class="form">
-        <label>Account <select id="bmAcct"></select></label>
         <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
         <label>Price <input id="bmPrice" type="number" step="any" min="0" placeholder="today's price"></label>
       </div>
       <div class="tablewrap" style="margin-top:12px"><table id="bmTable"></table></div>
       <div id="bmChart" style="margin-top:14px"></div>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC, including losses on earlier sells, after the sell fee. Buys are at the price above (live unless you type one) plus the buy fee.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are at the price above (live unless you type one) plus the buy fee.</p>
     </section>
 
     <div class="grid2">
@@ -626,23 +625,22 @@ function simulate(acct, coin, spend, price, feePct) {
 }
 function renderBuyMore() {
   const coin = 'BTC';
-  const sa = scopeAccts(), prevAcct = $('bmAcct').value || load('bmAcct', 'epic-ip');
-  $('bmAcct').innerHTML = sa.map(a => `<option value="${a.id}">${esc(a.entity)}</option>`).join('');
-  $('bmAcct').value = sa.some(a => a.id === prevAcct) ? prevAcct : (sa[0]?.id || '');
-  const acct = $('bmAcct').value;
-  if (!acct) { $('bmTable').innerHTML = ''; $('bmChart').innerHTML = ''; return; }
+  // Follows the buttons at the top: one account, EPiC/Bennett/all combined, or a person's share.
+  const sc = scopeIds(), one = view.startsWith('acct:') && view.length > 5 ? view.slice(5) : null, who = view.startsWith('owner:') ? view.slice(6) : null;
+  const w = id => id === '__buy' ? 1 : one ? (id === one ? 1 : 0) : !sc.has(id) ? 0 : who ? A.accountById(id).owners[who] || 0 : 1;
+  $('bmScope').textContent = '· ' + (one ? A.accountById(one).entity : who ? `${who}'s position` : scopeLabel());
   const live_ = priceOf(coin), price = Number($('bmPrice').value) || live_;
   const feePct = Number($('bmFee').value) || 0, sf = fee();
   $('bmPrice').placeholder = live_ ? String(live_) : 'enter price';
   $('bmPriceNote').textContent = price ? `BTC at ${money(price, 0)}${$('bmPrice').value ? ' (your price)' : ' (live)'}` : 'No live price: type one in';
   if (!(price > 0)) { $('bmTable').innerHTML = '<tr><td class="muted left">Enter a price.</td></tr>'; $('bmChart').innerHTML = ''; return; }
-  const now = byAcct[acct]?.[coin], held = now?.qty || 0, b0 = now ? C.breakEven(now, sf).cashBreakEven : null;
+  const now = C.combine(byAcct, w)[coin], held = now?.qty || 0, b0 = now ? C.breakEven(now, sf).cashBreakEven : null;
   const beCell = v => v == null ? '–' : v === 0 ? 'In profit' : money(v, 0);
   const rows = [];
   $('bmTable').innerHTML = `<thead><tr><th>BTC held now</th><th>BTC buy</th><th>All-cash B/E now</th><th>All-cash B/E after buy</th></tr></thead><tbody>`
     + [0, 1, 2, 3, 4, 5].map(n => {
       const spend = n * price * (1 + feePct / 100);
-      const after = n ? simulate(acct, coin, spend, price, feePct).byAcct[acct][coin] : now;
+      const after = n ? C.combine(simulate('__buy', coin, spend, price, feePct).byAcct, w)[coin] : now;
       const b1 = after ? C.breakEven(after, sf).cashBreakEven : null;
       rows.push({ n, be: b1 || 0 });
       return `<tr><td class="num">${qty(+held.toFixed(6))}</td><td class="num">${n}${n ? ` <span class="muted">(${money(spend, 0)})</span>` : ''}</td>
@@ -668,7 +666,7 @@ function beChart(rows, price, held) {
     <text x="${W - R - 120}" y="14" fill="var(--accent)">BTC price ${k(price)}</text>
   </svg>`;
 }
-['bmAcct', 'bmFee', 'bmPrice'].forEach(id => $(id).addEventListener('input', () => { save('bmAcct', $('bmAcct').value); renderBuyMore(); }));
+['bmFee', 'bmPrice'].forEach(id => $(id).addEventListener('input', renderBuyMore));
 // ---------- strategy settings (saved in Firestore settings/strategy) ----------
 // Tax: EPiC profit is taxed at the company rate while it stays in EPiC (epicTax), and topped up to the
 // personal top rate when paid out (payoutTax). Bennett uses benTax.
