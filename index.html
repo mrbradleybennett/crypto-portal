@@ -42,6 +42,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .kv.impact b{font-size:20px}
 .kv .canbuy{display:block;margin-top:6px;font-size:13px;padding:5px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line)}
 .canbuy b{font-size:13px!important;font-family:var(--mono)}
+.canbuy .eq{display:inline-block;margin-top:3px;font-size:15px}
+.canbuy .eq b{font-size:15px!important}
+.canbuy.up .eq,.canbuy.up .eq b{color:var(--up)} .canbuy.down .eq,.canbuy.down .eq b{color:var(--down)}
 @media (max-width:520px){.kv{grid-template-columns:repeat(2,1fr)}}
 .kv div{display:flex;flex-direction:column} .kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em} .kv b{font-family:var(--mono);font-size:15px}
 .card table{font-size:13px} .card th,.card td{padding:5px 6px}
@@ -731,7 +734,7 @@ function renderStrategy() {
     const buyLeft = v => {
       if (!(total > 0)) return '';
       const leftPct = g.pct / 100 - share(coins) + share(v), left = total * leftPct;
-      return `<div class="canbuy ${left >= 0 ? 'up' : 'down'}">Can buy: ${g.pct}% − ${P(share(coins))} held ${v < 0 ? '−' : '+'} ${P(Math.abs(share(v)))} ${v < 0 ? 'loss' : 'profit'} = <b>${left < 0 ? '−' : ''}${P(Math.abs(leftPct))}</b> · <b>${left < 0 ? '−' : ''}${money(Math.abs(left), 0)}</b></div>`;
+      return `<div class="canbuy ${left >= 0 ? 'up' : 'down'}">Can buy: ${g.pct}% − ${P(share(coins))} held ${v < 0 ? '−' : '+'} ${P(Math.abs(share(v)))} ${v < 0 ? 'loss' : 'profit'}<br><span class="eq">= <b>${left < 0 ? '−' : ''}${P(Math.abs(leftPct))}</b> · <b>${left < 0 ? '−' : ''}${money(Math.abs(left), 0)}</b></span></div>`;
     };
     const head = budget - inCrypto, headCommitted = budget - net, canBuy = budget - coins + pl;   // = agreed − crypto held − loss to date (= agreed − money committed)
     const verdict = total <= 0 ? 'Enter the total to see the split.'
