@@ -40,6 +40,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 #strategyCards .kv{grid-template-columns:repeat(3,1fr)}
 .kv em{font-style:normal;font-size:12px;color:var(--muted)}
 .kv.impact b{font-size:20px}
+.st-settings{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.st-settings .st-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;align-self:center;margin-right:4px}
+.st-settings label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.st-settings input{width:150px;font-family:var(--mono)}
+.st-settings span b{color:var(--ink);margin-left:4px}
 .kv .canbuy{display:block;margin-top:6px;font-size:13px;padding:5px 8px;border-radius:7px;background:var(--panel2);border:1px solid var(--line)}
 .canbuy b{font-size:13px!important;font-family:var(--mono)}
 .canbuy .eq{display:inline-block;margin-top:3px;font-size:15px}
@@ -310,17 +315,7 @@ tbody tr.sel{background:#1d2633}
     </div>
 
     <div id="tabStrategy" class="tabpane" hidden>
-      <section class="panel">
-        <h2>Strategy settings <span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="stSaved"></span></h2>
-        <div class="form">
-          <label class="st-epic">EPiC bank (AUD) <input id="stEpicTotal" type="number" step="any" min="0"></label>
-          <label class="st-epic">EPiC agreed % <input id="stEpicPct" type="number" step="0.1" min="0" max="100"></label>
-          <label class="st-ben">Bennett equity (AUD) <input id="stBenTotal" type="number" step="any" min="0"></label>
-          <label class="st-ben">Bennett agreed % <input id="stBenPct" type="number" step="0.1" min="0" max="100"></label>
-          <label>Tax rate for after-tax P/L % <input id="stTax" type="number" step="0.1" min="0" max="100"></label>
-        </div>
-        <p class="muted" style="font-size:12px;margin:10px 0 0">The bank and equity totals are treated as including what's in the crypto accounts. Enter the AUD cash sitting in each CoinSpot account below: CoinSpot's order history doesn't include deposits or withdrawals, so the portal can't work it out.</p>
-      </section>
+      <p class="muted" style="font-size:12px;margin:0">Bank and equity totals include what's in the crypto accounts. Enter the AUD cash in each CoinSpot account in the tables: CoinSpot's order history has no deposits or withdrawals, so the portal can't work it out. <span id="stSaved"></span></p>
       <div id="strategyCards" style="display:grid;grid-template-columns:1fr;gap:18px"></div>
     </div>
   </main>
@@ -676,10 +671,7 @@ const mergeStrat = d => ({ ...STRAT_DEFAULT, ...d, cash: { ...STRAT_DEFAULT.cash
 let strat = mergeStrat(load('strategy', {}));
 const taxPct = () => Number(strat.taxPct ?? 47);
 const afterTax = v => v * (1 - taxPct() / 100);
-function fillStrategyInputs() {
-  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
-  set('stEpicTotal', strat.epicTotal); set('stEpicPct', strat.epicPct); set('stBenTotal', strat.benTotal); set('stBenPct', strat.benPct); set('stTax', strat.taxPct);
-}
+function fillStrategyInputs() {}
 let stTimer;
 const EPIC_IDS = A.ACCOUNTS.filter(a => a.group === 'epic').map(a => a.id), BEN_IDS = A.ACCOUNTS.filter(a => a.group === 'bennett').map(a => a.id);
 const pick = (o, ids) => Object.fromEntries(ids.filter(i => o?.[i] != null).map(i => [i, o[i]]));
@@ -711,8 +703,13 @@ function watchStrategy() {
   const ids = ['epic', 'general', ...(access.groups.includes('bennett') ? ['bennett'] : [])];
   for (const id of ids) stratUnsubs.push(onSnapshot(doc(db, 'settings', id), d => { if (d.exists()) apply(id, d.data()); fillStrategyInputs(); render(); }, () => fillStrategyInputs()));
 }
-[['stEpicTotal', 'epicTotal'], ['stEpicPct', 'epicPct'], ['stBenTotal', 'benTotal'], ['stBenPct', 'benPct'], ['stTax', 'taxPct']].forEach(([id, k]) =>
-  $(id).addEventListener('input', () => { strat[k] = Number($(id).value) || 0; saveStrategy(); render(); }));
+// Settings inputs live inside each section; keep focus while the section re-renders (prices refresh every 60s).
+$('strategyCards').addEventListener('input', e => {
+  const k = e.target.dataset.st; if (!k) return;
+  strat[k] = Number(e.target.value) || 0; saveStrategy();
+});
+let forceStrat = false;
+$('strategyCards').addEventListener('change', e => { if (e.target.dataset.st || e.target.dataset.cash) { forceStrat = true; render(); forceStrat = false; } });
 
 function renderStrategy() {
   const groups = [
@@ -721,8 +718,8 @@ function renderStrategy() {
   ];
   const P = v => (v * 100).toFixed(1) + '%';
   const sg = scopeGroups();
-  document.querySelectorAll('.st-epic').forEach(x => x.hidden = !sg.includes('epic'));
-  document.querySelectorAll('.st-ben').forEach(x => x.hidden = !sg.includes('bennett'));
+  const act = document.activeElement, keep = act && $('strategyCards').contains(act) && act.matches('input') ? { st: act.dataset.st, cash: act.dataset.cash, grp: act.dataset.grp, pos: act.selectionStart } : null;
+  if (keep && !forceStrat) return;   // don't redraw under someone typing; it redraws on change
   $('strategyCards').innerHTML = groups.filter(g => sg.includes(g.id)).map(g => {
     const accts = A.ACCOUNTS.filter(a => a.group === g.id);
     const rows = accts.map(a => { const t = acctTotals(byAcct[a.id] || {}); return { a, coins: t.value, net: t.net, pl: t.total, real: t.real, cash: Number(strat.cash?.[a.id]) || 0 }; });
@@ -742,6 +739,14 @@ function renderStrategy() {
       : `Crypto accounts (crypto + AUD cash) are <b>${P(share(inCrypto))}</b> of the ${g.totalLabel.toLowerCase()}, over the agreed <b>${g.pct}%</b> by <b class="down">${money(-head, 0)}</b>.`;
     return `<section class="panel" style="display:flex;flex-direction:column;gap:12px">
       <h2 style="margin:0">${g.name} <span class="muted" style="font-weight:400;font-size:13px">${g.owners}</span></h2>
+      <div class="st-settings">
+        <span class="st-title">Strategy settings</span>
+        ${access.canEdit ? `
+        <label>${g.totalLabel} (AUD) <input type="number" step="any" min="0" data-st="${g.id === 'epic' ? 'epicTotal' : 'benTotal'}" value="${g.total}"></label>
+        <label>Agreed % <input type="number" step="0.1" min="0" max="100" data-st="${g.id === 'epic' ? 'epicPct' : 'benPct'}" value="${g.pct}"></label>
+        <label>Tax rate % <input type="number" step="0.1" min="0" max="100" data-st="taxPct" value="${taxPct()}"></label>`
+        : `<span>${g.totalLabel} <b class="num">${money(total, 0)}</b></span><span>Agreed <b class="num">${g.pct}%</b></span><span>Tax rate <b class="num">${taxPct()}%</b></span>`}
+      </div>
       <div class="kv">
         <div><span>${g.totalLabel}</span><b>${money(total, 0)}</b></div>
         <div><span>Agreed ${g.pct}%</span><b>${money(budget, 0)}</b></div>
