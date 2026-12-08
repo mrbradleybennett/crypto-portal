@@ -224,7 +224,7 @@ tbody tr.sel{background:#1d2633}
         <tbody id="posBody"></tbody>
       </table></div>
       <p class="muted" id="posEmpty" style="margin:12px 0 0">No trades yet. Add your first one below, or import a CSV from your exchange.</p>
-      <p class="muted" style="font-size:12px;margin:10px 0 0"><b>Cost break-even</b> = the sell price that covers what the coins you hold now cost. <b>All cash back</b> = the sell price that returns every dollar you've put into that coin, including losses already taken on earlier sells. Click a coin to run what-ifs on the Analysis tab. Type a price to override the live one.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0"><b>Cost break-even</b> = the sell price that covers what the coins you hold now cost. <b>All cash back</b> = the sell price that returns every dollar you've put into that coin, including losses already taken on earlier sells. Type a price to override the live one.</p>
     </section>
 
     <section class="panel edit-only">
@@ -268,35 +268,17 @@ tbody tr.sel{background:#1d2633}
       <h2>BTC break even <span class="muted" id="bmScope" style="font-weight:500;font-size:13px"></span><span class="spacer"></span><span class="muted" style="font-weight:400;font-size:12px" id="bmPriceNote"></span></h2>
       <div class="form">
         <label>Buy fee % <input id="bmFee" type="number" step="0.01" min="0" value="0.1"></label>
-        <label>Price <input id="bmPrice" type="number" step="any" min="0" placeholder="today's price"></label>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:12px">
+        <span class="muted" style="font-size:13px;font-weight:600">BTC price</span>
+        <input type="range" class="btcSlider" min="20000" max="250000" step="500" style="flex:1;min-width:220px;accent-color:var(--accent);padding:0;border:0;background:none">
+        <b class="btcVal" style="font-size:18px;min-width:110px;text-align:right">–</b>
+        <span class="muted btcNote" style="font-size:13px;min-width:170px"></span>
+        <button type="button" class="small btcLive">Current price</button>
       </div>
       <div id="bmChart" style="margin-top:14px"></div>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are at the price above (live unless you type one) plus the buy fee.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are at the slider's BTC price (the live price until you move it) plus the buy fee. The slider is shared with the Strategy tab.</p>
     </section>
-
-    <div class="grid2">
-      <section class="panel">
-        <h2>What if…</h2>
-        <div class="form" style="margin-bottom:12px">
-          <label>Coin <select id="wCoin"></select></label>
-          <label>Price now <input id="wNow" class="num" type="number" step="any" readonly></label>
-          <label>Break-even now <input id="wBE" class="num" readonly></label>
-        </div>
-        <div class="tabs" role="group" aria-label="What-if type">
-          <button data-mode="buy" aria-pressed="true">We buy</button>
-          <button data-mode="sell" aria-pressed="false">We sell</button>
-          <button data-mode="target" aria-pressed="false">Get break-even to…</button>
-        </div>
-        <div class="form" id="wForm">
-          <label id="wQtyL">Quantity <input id="wQty" type="number" step="any" min="0"></label>
-          <label id="wAmtL">or spend <input id="wAmt" type="number" step="any" min="0"></label>
-          <label id="wTargetL" hidden>Target break-even <input id="wTarget" type="number" step="any" min="0"></label>
-          <label>At price <input id="wPrice" type="number" step="any" min="0"></label>
-          <label>Fee % <input id="wFee" type="number" step="0.01" min="0"></label>
-        </div>
-        <dl class="result" id="wResult"></dl>
-        <p class="muted" style="font-size:12px;margin:10px 0 0" id="wNote"></p>
-      </section>
 
       <section class="panel">
         <h2>Ask about your trades</h2>
@@ -312,16 +294,15 @@ tbody tr.sel{background:#1d2633}
         <p class="muted" style="font-size:12px;margin:10px 0 0">Answers are generated from your trade data for your own analysis. They aren't financial advice.</p>
       </section>
     </div>
-    </div>
 
     <div id="tabStrategy" class="tabpane" hidden>
       <p class="muted" style="font-size:12px;margin:0">Bank and equity totals include what's in the crypto accounts. Enter the AUD cash in each CoinSpot account in the tables: CoinSpot's order history has no deposits or withdrawals, so the portal can't work it out. <span id="stSaved"></span></p>
       <section class="panel" id="stBtcPanel">
-        <h2 style="margin-bottom:8px">BTC price <span class="spacer"></span><button type="button" class="small" id="stBtcLive">Current price</button></h2>
+        <h2 style="margin-bottom:8px">BTC price <span class="spacer"></span><button type="button" class="small btcLive" id="stBtcLive">Current price</button></h2>
         <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-          <input type="range" id="stBtc" min="20000" max="250000" step="500" style="flex:1;min-width:220px;accent-color:var(--accent);padding:0;border:0;background:none">
-          <b id="stBtcVal" style="font-size:18px;min-width:110px;text-align:right">–</b>
-          <span class="muted" id="stBtcNote" style="font-size:13px;min-width:170px"></span>
+          <input type="range" id="stBtc" class="btcSlider" min="20000" max="250000" step="500" style="flex:1;min-width:220px;accent-color:var(--accent);padding:0;border:0;background:none">
+          <b id="stBtcVal" class="btcVal" style="font-size:18px;min-width:110px;text-align:right">–</b>
+          <span class="muted btcNote" id="stBtcNote" style="font-size:13px;min-width:170px"></span>
         </div>
       </section>
       <div id="strategyCards" style="display:grid;grid-template-columns:1fr;gap:18px"></div>
@@ -398,7 +379,7 @@ function buildPickers() {
   $('view').value = view;
   scopePickers();
   document.body.classList.toggle('readonly', !access.canEdit);
-  document.querySelectorAll('#tabStrategy input:not(#stBtc)').forEach(i => i.disabled = !access.canEdit);
+  document.querySelectorAll('#tabStrategy input:not(.btcSlider)').forEach(i => i.disabled = !access.canEdit);
 }
 const settings = { currency: load('currency', 'AUD'), feeRate: load('feeRate', 0.5) };
 $('currency').value = settings.currency; $('feeRate').value = settings.feeRate;
@@ -519,15 +500,12 @@ function recompute() {
   const v = A.viewById(view);
   pos = C.combine(byAcct, id => v.weight(A.accountById(id)));
   $('viewName').textContent = '· ' + (view === 'all' ? (access.groups.length > 1 ? 'All accounts' : 'All EPiC accounts') : view.startsWith('group:') ? (view === 'group:epic' ? 'EPiC only' : 'Bennett only') : v.label);
-  $('wNote').textContent = view === 'all' || view.startsWith('group') || view.startsWith('owner')
-    ? 'What-ifs use the combined position for this view. Pick a single account under View to model a trade in that account.' : '';
   const coins = Object.keys(pos).sort((a, b) => (pos[b].netInvested) - (pos[a].netInvested));
   if (!selected || !pos[selected]) selected = coins.find(c => pos[c].qty > 0) || coins[0] || '';
   $('coinList').innerHTML = coins.map(c => `<option value="${esc(c)}">`).join('');
   $('exList').innerHTML = [...new Set(trades.map(t => t.exchange).filter(Boolean))].map(e => `<option value="${esc(e)}">`).join('');
   const f = $('filter').value;
   $('filter').innerHTML = '<option value="">All coins</option>' + coins.map(c => `<option ${c === f ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  $('wCoin').innerHTML = coins.map(c => `<option ${c === selected ? 'selected' : ''}>${esc(c)}</option>`).join('');
   render();
   fetchPrices();
 }
@@ -565,7 +543,7 @@ function render() {
     $('tAfterTax').textContent = money(s.kept, 2); $('tAfterTax').className = 'value ' + cls(s.pl);
     $('tAfterTaxSub').innerHTML = `kept in the entity: ${rateLabel(s)}` + (s.epic ? `<br>If EPiC profit is paid out (${payoutTax()}%): <b class="${cls(s.pl)}">${money(s.out, 0)}</b>` : ''); }
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades(); renderWhatIf();
+  renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades();
 }
 
 function acctTotals(posMap, priceFn = priceOf) {
@@ -639,11 +617,11 @@ function renderBuyMore() {
   const sc = scopeIds(), one = view.startsWith('acct:') && view.length > 5 ? view.slice(5) : null, who = view.startsWith('owner:') ? view.slice(6) : null;
   const w = id => id === '__buy' ? 1 : one ? (id === one ? 1 : 0) : !sc.has(id) ? 0 : who ? A.accountById(id).owners[who] || 0 : 1;
   $('bmScope').textContent = '· ' + (one ? A.accountById(one).entity : who ? `${who}'s position` : scopeLabel());
-  const live_ = priceOf(coin), price = Number($('bmPrice').value) || live_;
+  syncBtcSlider();
+  const price = stratPrice(coin);
   const feePct = Number($('bmFee').value) || 0, sf = fee();
-  $('bmPrice').placeholder = live_ ? String(live_) : 'enter price';
-  $('bmPriceNote').textContent = price ? `BTC at ${money(price, 0)}${$('bmPrice').value ? ' (your price)' : ' (live)'}` : 'No live price: type one in';
-  if (!(price > 0)) { $('bmChart').innerHTML = '<p class="muted">Enter a price.</p>'; return; }
+  $('bmPriceNote').textContent = price ? `BTC at ${money(price, 0)}${stratBtc != null ? ' (slider)' : ' (live)'}` : 'No live price yet';
+  if (!(price > 0)) { $('bmChart').innerHTML = '<p class="muted">Waiting for the BTC price.</p>'; return; }
   const now = C.combine(byAcct, w)[coin], held = now?.qty || 0;
   const rows = [0, 1, 2, 3, 4, 5].map(n => {
     const spend = n * price * (1 + feePct / 100);
@@ -670,7 +648,7 @@ function beChart(rows, price, held) {
     <text x="${W - R - 120}" y="14" fill="var(--accent)">BTC price ${k(price)}</text>
   </svg>`;
 }
-['bmFee', 'bmPrice'].forEach(id => $(id).addEventListener('input', renderBuyMore));
+$('bmFee').addEventListener('input', renderBuyMore);
 // ---------- strategy settings (saved in Firestore settings/strategy) ----------
 // Tax: EPiC profit is taxed at the company rate while it stays in EPiC (epicTax), and topped up to the
 // personal top rate when paid out (payoutTax). Bennett uses benTax.
@@ -732,17 +710,19 @@ $('strategyCards').addEventListener('input', e => {
   strat[k] = Number(e.target.value) || 0; saveStrategy();
 });
 let forceStrat = false;
+// One BTC price shared by the sliders on Strategy and on BTC break even.
 function syncBtcSlider() {
-  const live_ = priceOf('BTC') || 0, sl = $('stBtc');
-  sl.max = String(Math.max(250000, Math.ceil(live_ * 2 / 10000) * 10000));
-  const v = stratBtc ?? live_;
-  if (document.activeElement !== sl) sl.value = String(v);
-  $('stBtcVal').textContent = v ? money(v, 0) : '–';
-  $('stBtcNote').textContent = stratBtc == null ? 'Live price' : live_ ? `${stratBtc >= live_ ? '+' : ''}${((stratBtc / live_ - 1) * 100).toFixed(1)}% vs live ${money(live_, 0)}` : 'Your price';
-  $('stBtcLive').disabled = stratBtc == null;
+  const live_ = priceOf('BTC') || 0, v = stratBtc ?? live_;
+  const max = String(Math.max(250000, Math.ceil(live_ * 2 / 10000) * 10000));
+  document.querySelectorAll('.btcSlider').forEach(sl => { sl.max = max; if (document.activeElement !== sl) sl.value = String(v); });
+  document.querySelectorAll('.btcVal').forEach(e => e.textContent = v ? money(v, 0) : '–');
+  const note = stratBtc == null ? 'Live price' : live_ ? `${stratBtc >= live_ ? '+' : ''}${((stratBtc / live_ - 1) * 100).toFixed(1)}% vs live ${money(live_, 0)}` : 'Your price';
+  document.querySelectorAll('.btcNote').forEach(e => e.textContent = note);
+  document.querySelectorAll('.btcLive').forEach(b => b.disabled = stratBtc == null);
 }
-$('stBtc').addEventListener('input', e => { stratBtc = Number(e.target.value); forceStrat = true; renderStrategy(); forceStrat = false; });
-$('stBtcLive').addEventListener('click', () => { stratBtc = null; forceStrat = true; renderStrategy(); forceStrat = false; });
+function setBtc(v) { stratBtc = v; forceStrat = true; renderStrategy(); forceStrat = false; renderBuyMore(); }
+document.querySelectorAll('.btcSlider').forEach(sl => sl.addEventListener('input', e => setBtc(Number(e.target.value))));
+document.querySelectorAll('.btcLive').forEach(b => b.addEventListener('click', () => setBtc(null)));
 $('strategyCards').addEventListener('change', e => { if (e.target.dataset.st || e.target.dataset.cash) { forceStrat = true; render(); forceStrat = false; } });
 
 function renderStrategy() {
@@ -887,7 +867,7 @@ function renderAccounts() {
 }
 $('acctBody').addEventListener('click', e => { const tr = e.target.closest('tr[data-view]'); if (tr) setView(tr.dataset.view); });
 $('view').onchange = () => setView($('view').value);
-function setView(v) { view = v; save('view', v); $('view').value = v; $('wPrice').value = ''; recompute(); }
+function setView(v) { view = v; save('view', v); $('view').value = v; recompute(); }
 function viewbarItems() {
   const vis = visibleAccts(), groups = [...new Set(vis.map(a => a.group))];
   return [['all', groups.length > 1 ? 'All accounts' : 'All EPiC', 'all'], 'sep',
@@ -904,8 +884,7 @@ $('viewbar').addEventListener('click', e => { const b = e.target.closest('button
 $('posBody').addEventListener('click', e => {
   if (e.target.matches('input')) return;
   const tr = e.target.closest('tr[data-coin]'); if (!tr) return;
-  selected = tr.dataset.coin; $('wCoin').value = selected; $('wPrice').value = ''; render();
-  showTab('analysis'); $('wCoin').closest('section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  selected = tr.dataset.coin; render();
 });
 $('posBody').addEventListener('change', e => {
   const c = e.target.dataset.price; if (!c) return;
@@ -932,57 +911,7 @@ function renderTrades() {
   $('warnings').innerHTML = Object.values(pos).flatMap(p => p.warnings).map(esc).join('<br>');
 }
 
-// ---------- what-if ----------
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  mode = b.dataset.mode;
-  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('wTargetL').hidden = mode !== 'target'; $('wQtyL').hidden = mode === 'target'; $('wAmtL').hidden = mode !== 'buy';
-  renderWhatIf();
-});
-$('wCoin').onchange = () => { selected = $('wCoin').value; $('wPrice').value = ''; render(); };
-['wQty', 'wPrice', 'wFee', 'wTarget'].forEach(id => $(id).oninput = renderWhatIf);
-$('wAmt').oninput = () => { const px = Number($('wPrice').value) || priceOf(selected); if (px > 0 && $('wAmt').value) $('wQty').value = +(Number($('wAmt').value) / (px * (1 + (Number($('wFee').value) || 0) / 100))).toFixed(8); renderWhatIf(); };
-$('wQty').addEventListener('input', () => $('wAmt').value = '');
-
-function renderWhatIf() {
-  const p = pos[selected], out = $('wResult');
-  if (!p) { out.innerHTML = ''; $('wNow').value = ''; $('wBE').value = ''; return; }
-  const now = priceOf(selected);
-  if ($('wFee').value === '') $('wFee').value = $('feeRate').value;
-  const f = (Number($('wFee').value) || 0) / 100, sf = fee();
-  const be0 = C.breakEven(p, sf).cashBreakEven;
-  $('wNow').value = now ?? ''; $('wBE').value = be0 == null ? '–' : be0 === 0 ? 'In profit' : money(be0);
-  const px = Number($('wPrice').value) || now;
-  $('wPrice').placeholder = now ? String(now) : 'price';
-  const row = (k, v, c = '') => `<dt>${k}</dt><dd class="${c}">${v}</dd>`;
-  const beRow = (be, label = 'New break-even') => row(label, be == null ? '–' : be === 0 ? 'In profit at any price' : `<span class="big">${money(be)}</span>`)
-    + (be && now ? row('Move needed from now', pct(C.moveNeeded(now, be)), C.moveNeeded(now, be) > 0 ? 'down' : 'up') : '')
-    + (be != null && be0 ? row('Change vs today', pct(be0 ? be / be0 - 1 : null)) : '');
-  if (!(px > 0)) { out.innerHTML = '<p class="full">Enter a price (no live price for this coin).</p>'; return; }
-
-  if (mode === 'buy') {
-    const q = Number($('wQty').value);
-    if (!(q > 0)) { out.innerHTML = `<p class="full">Enter how much ${esc(selected)} you'd buy (or how much to spend) at ${money(px)}.</p>`; return; }
-    const r = C.whatIfBuy(p, q, px, f, sf);
-    out.innerHTML = row('Cost incl. fee', money(r.spend, 2)) + row('New holding', qty(r.position.qty) + ' ' + esc(selected)) + row('New avg cost', money(r.position.avgCost)) + beRow(r.cashBreakEven);
-  } else if (mode === 'sell') {
-    if (!p.qty) { out.innerHTML = '<p class="full">Nothing held to sell.</p>'; return; }
-    const q = Math.min(Number($('wQty').value) || 0, p.qty);
-    if (!(q > 0)) { out.innerHTML = `<p class="full">Enter how much ${esc(selected)} you'd sell (you hold ${qty(p.qty)}).</p>`; return; }
-    const r = C.whatIfSell(p, q, px, f);
-    out.innerHTML = row('Cash received (after fee)', money(r.proceeds, 2)) + row('Profit/loss on this sale', money(r.realizedOnSale, 2), cls(r.realizedOnSale))
-      + (r.overallResult != null ? row('Overall result on ' + esc(selected), `<span class="big ${cls(r.overallResult)}">${money(r.overallResult, 2)}</span>`)
-        : row('Left holding', qty(r.position.qty) + ' ' + esc(selected)) + beRow(r.cashBreakEven, 'Break-even on what’s left'))
-      + (Number($('wQty').value) > p.qty ? '<p class="full">Capped at what you hold.</p>' : '');
-  } else {
-    const T = Number($('wTarget').value);
-    if (!(T > 0)) { out.innerHTML = `<p class="full">Enter the break-even you'd like (today it's ${be0 ? money(be0) : '–'}), and we'll work out how much to buy at ${money(px)}.</p>`; return; }
-    const r = C.buyToReach(p, T, px, f, sf);
-    out.innerHTML = r.error ? `<p class="full">${esc(r.error)}</p>` : r.note ? `<p class="full">${esc(r.note)}</p>`
-      : row('Buy', `<span class="big">${qty(r.qty)} ${esc(selected)}</span>`) + row('Costing (incl. fee)', money(r.spend, 2)) + row('New holding', qty(p.qty + r.qty)) + row('New break-even', money(T));
-  }
-}
-$('feeRate').oninput = () => { save('feeRate', $('feeRate').value); $('wFee').value = $('feeRate').value; render(); };
+$('feeRate').oninput = () => { save('feeRate', $('feeRate').value); render(); };
 $('currency').onchange = () => { settings.currency = $('currency').value; save('currency', settings.currency); live = {}; fetchPrices(true); render(); toast('Prices now in ' + settings.currency + '. Trade prices should be entered in the same currency.'); };
 
 // ---------- add / edit / delete ----------
