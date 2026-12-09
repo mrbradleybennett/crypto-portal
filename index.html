@@ -104,6 +104,7 @@ button:disabled{opacity:.5;cursor:default}
 .tile .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
 .tile .value{font-family:var(--mono);font-size:22px;font-weight:700;margin-top:4px}
 .tile .sub{font-size:13px;color:var(--muted)}
+.tile.slid{border-color:var(--accent)}
 .tablewrap{overflow-x:auto;margin:0 -18px;padding:0 18px}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -561,19 +562,32 @@ function render() {
   }).join('');
   $('posEmpty').hidden = coins.length > 0;
   $('emptyState').hidden = trades.length > 0;
+  renderTiles();
+  renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades();
+}
+
+// Top tiles. BTC is valued at the BTC sell price slider (live price until it's moved), so they move as you drag.
+function renderTiles() {
+  const sf = fee(); let value = 0, net = 0, total = 0, real = 0, priced = true;
+  for (const p of Object.values(pos)) {
+    const px = stratPrice(p.coin), u = C.unrealized(p, px, sf);
+    real += p.realized; net += p.netInvested;
+    if (p.qty > 0 && !(px > 0)) priced = false;
+    value += u.value; total += px > 0 || !p.qty ? u.total : 0;
+  }
+  const slid = stratBtc != null && pos.BTC?.qty > 0;
   $('tValue').textContent = priced ? money(value, 2) : money(value, 2) + '*';
-  $('tValue').nextElementSibling.textContent = priced ? 'after sell fees' : '* some coins have no price yet';
+  $('tValue').nextElementSibling.textContent = !priced ? '* some coins have no price yet' : slid ? `after sell fees · BTC at ${money(stratBtc, 0)} (slider)` : 'after sell fees';
   $('tNet').textContent = money(net, 2);
   $('tTotal').textContent = money(total, 2); $('tTotal').className = 'value ' + cls(total);
-  $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' : '';
-  { const v = A.viewById(view), s = taxSplit(id => v.weight(A.accountById(id)));
+  $('tTotalPct').textContent = net > 0 ? pct(total / net) + ' on cash in' + (slid ? ' · at slider BTC price' : '') : '';
+  { const v = A.viewById(view), s = taxSplit(id => v.weight(A.accountById(id)), stratPrice);
     // Headline is the paid-out figure (EPiC profit reaching Brad and Rob); kept-in-the-entity is shown underneath.
     $('tAfterTax').textContent = money(s.epic ? s.out : s.kept, 2); $('tAfterTax').className = 'value ' + cls(s.pl);
     $('tAfterTaxSub').innerHTML = s.epic ? `if EPiC profit is paid out (${payoutTax()}%)<br>Kept in the entity (${rateLabel(s)}): <b class="${cls(s.pl)}">${money(s.kept, 0)}</b>` : `kept in the entity: ${rateLabel(s)}`; }
   $('tReal').textContent = money(real, 2); $('tReal').className = 'value ' + cls(real);
-  renderViewbar(); scopePickers(); renderTicker(); renderPeople(); renderBuyMore(); renderSummary(); renderFY(); renderStrategy(); renderAccounts(); renderTrades();
+  ['tValue', 'tTotal', 'tAfterTax'].forEach(id => $(id).parentElement.classList.toggle('slid', slid));
 }
-
 function acctTotals(posMap, priceFn = priceOf) {
   const sf = fee(); let net = 0, value = 0, total = 0, real = 0;
   for (const p of Object.values(posMap)) {
@@ -708,11 +722,11 @@ const groupOfId = id => A.accountById(id).group;
 const keptRate = id => id === 'epic-ip' ? ipTax() : groupOfId(id) === 'epic' ? epicTax() : groupOfId(id) === 'bennett' ? benTax() : payoutTax();
 const outRate = id => groupOfId(id) === 'epic' ? payoutTax() : keptRate(id);
 // P/L across accounts, weighted, after tax kept in the entity and after tax if EPiC profit is paid out.
-function taxSplit(weight) {
+function taxSplit(weight, priceFn = priceOf) {
   let pl = 0, kept = 0, out = 0, groups = new Set(), ids = new Set();
   for (const [id, pm] of Object.entries(byAcct)) {
     const w = weight(id); if (!w) continue;
-    const t = acctTotals(pm).total * w; groups.add(groupOfId(id)); ids.add(id);
+    const t = acctTotals(pm, priceFn).total * w; groups.add(groupOfId(id)); ids.add(id);
     pl += t; kept += t * (1 - keptRate(id) / 100); out += t * (1 - outRate(id) / 100);
   }
   return { pl, kept, out, epic: groups.has('epic'), bennett: groups.has('bennett'), cs: ids.has('epic-consulting'), ip: ids.has('epic-ip') };
@@ -767,7 +781,7 @@ function syncBtcSlider() {
   document.querySelectorAll('.btcNote').forEach(e => e.textContent = note);
   document.querySelectorAll('.btcLive').forEach(b => b.disabled = stratBtc == null);
 }
-function setBtc(v) { stratBtc = v; forceStrat = true; renderStrategy(); forceStrat = false; renderBuyMore(); }
+function setBtc(v) { stratBtc = v; forceStrat = true; renderStrategy(); forceStrat = false; renderBuyMore(); renderTiles(); }
 document.querySelectorAll('.btcSlider').forEach(sl => sl.addEventListener('input', e => setBtc(Number(e.target.value))));
 document.querySelectorAll('.btcLive').forEach(b => b.addEventListener('click', () => setBtc(null)));
 $('strategyCards').addEventListener('change', e => { if (e.target.dataset.st || e.target.dataset.cash) { forceStrat = true; render(); forceStrat = false; } });
