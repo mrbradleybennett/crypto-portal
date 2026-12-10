@@ -287,7 +287,7 @@ tbody tr.sel{background:#1d2633}
       </div>
       <div id="bmChart" style="margin-top:14px"></div>
       <div id="bmBars" style="display:flex;flex-direction:column;gap:14px;margin-top:6px"></div>
-      <p class="muted" style="font-size:12px;margin:10px 0 0">All-cash B/E = the BTC price where selling everything in this account gets back every dollar put into BTC in the selection at the top, including losses on earlier sells, after the sell fee. Buys are always at today's BTC price plus the buy fee. The slider sets the sell price: the dashed line, and the Before / After tax bars below. A bar goes green when its break-even is under the sell price. Click a bar to show that buy in the Before / After tax bars (bought in the account picked at the top, or the one with the most AUD cash). The slider is shared with the Strategy tab.</p>
+      <p class="muted" style="font-size:12px;margin:10px 0 0">Each bar is the BTC sell price where <b>Profit / loss after tax</b> at the top reaches $0 for the whole selection: all coins, realised losses on earlier sells, sell fees and tax included. Other coins stay at today's prices. Buys are always at today's BTC price plus the buy fee. The slider sets the sell price: the dashed line, and the Before / After tax bars below. A bar goes green when its break-even is under the sell price. Click a bar to show that buy in the Before / After tax bars (bought in the account picked at the top, or the one with the most AUD cash). The slider is shared with the Strategy tab.</p>
     </section>
 
       <section class="panel">
@@ -684,26 +684,37 @@ function renderBuyMore() {
   $('bmPriceNote').textContent = price ? `Buy at today's ${money(price, 0)} · sell at ${money(sell, 0)}` : 'No live price yet';
   if (!(price > 0)) { $('bmChart').innerHTML = '<p class="muted">Waiting for the BTC price.</p>'; return; }
   const now = C.combine(byAcct, w)[coin], held = now?.qty || 0;
+  // Each bar is the BTC sell price where the whole selection's "Profit / loss after tax" tile reaches $0,
+  // with n BTC bought at today's price in the same account the tiles use. Other coins stay at their live prices.
+  const v = A.viewById(view), vw = id => v.weight(A.accountById(id)), acct = bmBuyAcct();
   const rows = [0, 1, 2, 3, 4, 5].map(n => {
-    const spend = n * price * (1 + feePct / 100);
-    const after = n ? C.combine(simulate('__buy', coin, spend, price, feePct).byAcct, w)[coin] : now;
-    return { n, be: (after ? C.breakEven(after, sf).cashBreakEven : null) || 0 };
+    const map = n && acct ? simulate(acct, coin, n * price * (1 + feePct / 100), price, feePct).byAcct : byAcct;
+    return { n, be: afterTaxBreakEven(map, vw) };
   });
   $('bmChart').innerHTML = beChart(rows, sell, held, bmSel);
 }
-// Bar chart: all-cash break-even after buying 0–5 BTC, with a dashed line at the buy price.
+// BTC price where after-tax P/L (paid-out figure when EPiC is in view, as on the tile) is $0. 0 = already in profit at $0 BTC.
+function afterTaxBreakEven(map, weight) {
+  const at = px => { const s = taxSplit(weight, c => c === 'BTC' ? px : priceOf(c), map); return s.epic ? s.out : s.kept; };
+  if (at(0) >= 0) return 0;
+  let lo = 0, hi = Math.max(priceOf('BTC') || 0, 100000);
+  while (at(hi) < 0) { hi *= 2; if (hi > 1e9) return null; }
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; at(mid) < 0 ? lo = mid : hi = mid; }
+  return hi;
+}
+// Bar chart: portfolio after-tax break-even after buying 0–5 BTC, with a dashed line at the buy price.
 function beChart(rows, price, held, sel = 0) {
   const hb = +held.toFixed(2);
-  const W = 640, H = 240, L = 70, R = 16, T = 26, B = 34, top = Math.max(price, ...rows.map(r => r.be)) * 1.08;
+  const W = 640, H = 240, L = 70, R = 16, T = 26, B = 34, top = Math.max(price, ...rows.map(r => r.be || 0)) * 1.08;
   const y = v => T + (H - T - B) * (1 - v / top), bw = (W - L - R) / rows.length;
   const ticks = [0, .25, .5, .75, 1].map(f => top * f);
   const k = v => v >= 1000 ? '$' + Math.round(v / 1000) + 'k' : money(v, 0);
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="All-cash break-even after buying 0 to 5 BTC" style="max-width:760px;display:block;font:12px system-ui,sans-serif">
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="BTC price where after-tax portfolio P/L is zero, after buying 0 to 5 BTC" style="max-width:760px;display:block;font:12px system-ui,sans-serif">
     ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" fill="currentColor" fill-opacity=".6">${k(t)}</text>`).join('')}
-    ${rows.map((r, i) => { const x = L + i * bw + bw * .18, w = bw * .64, h = y(0) - y(r.be);
+    ${rows.map((r, i) => { const x = L + i * bw + bw * .18, w = bw * .64, h = r.be == null ? 0 : y(0) - y(r.be);
       return `<rect data-n="${r.n}" x="${L + i * bw}" y="${T - 20}" width="${bw}" height="${H - T + 20}" fill="${r.n === sel ? 'currentColor' : 'transparent'}" fill-opacity="${r.n === sel ? .07 : 0}" rx="6" style="cursor:pointer"/>
-        <rect data-n="${r.n}" x="${x}" y="${y(r.be)}" width="${w}" height="${Math.max(0, h)}" rx="3" fill="${r.be > price ? 'var(--down)' : 'var(--up)'}" fill-opacity="${i ? .85 : .5}" stroke="${r.n === sel ? 'currentColor' : 'none'}" stroke-width="2" style="cursor:pointer"><title>Buy ${r.n} BTC: break-even ${money(r.be, 0)}</title></rect>
-        <text x="${x + w / 2}" y="${y(r.be) - 6}" text-anchor="middle" fill="currentColor" style="pointer-events:none">${r.be ? k(r.be) : 'In profit'}</text>
+        <rect data-n="${r.n}" x="${x}" y="${y(r.be)}" width="${w}" height="${Math.max(0, h)}" rx="3" fill="${r.be > price ? 'var(--down)' : 'var(--up)'}" fill-opacity="${i ? .85 : .5}" stroke="${r.n === sel ? 'currentColor' : 'none'}" stroke-width="2" style="cursor:pointer"><title>Buy ${r.n} BTC: after-tax P/L is $0 at BTC ${r.be == null ? 'n/a' : money(r.be, 0)}</title></rect>
+        <text x="${x + w / 2}" y="${y(r.be) - 6}" text-anchor="middle" fill="currentColor" style="pointer-events:none">${r.be == null ? 'n/a' : r.be ? k(r.be) : 'In profit'}</text>
         <text x="${x + w / 2}" y="${H - B + 18}" text-anchor="middle" fill="currentColor" fill-opacity="${r.n === sel ? 1 : .7}" font-weight="${r.n === sel ? 700 : 400}" font-size="11" style="pointer-events:none">${r.n ? `BTC ${hb} + ${r.n}` : `Current BTC ${hb}`}</text>`; }).join('')}
     <line x1="${L}" x2="${W - R}" y1="${y(price)}" y2="${y(price)}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
     <line x1="${W - R - 150}" x2="${W - R - 126}" y1="10" y2="10" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 4"/>
